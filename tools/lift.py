@@ -388,7 +388,15 @@ def code_pointers(im, entries, bodies, codesegs, tables=False):
     # every near call and cs: read inside it resolves against that CS. (Planet
     # Strike's `push cs / call 000Fh` landed in the startup code and ran main
     # a second time.)
-    known = sorted(codesegs)
+    # So the segments only far pointers in data name count too (PS.EXE's 1260,
+    # the mission builders: first taken for more of 1215, whose switches then
+    # read their tables 4B0h bytes off).
+    far = []
+    for p in sorted(im.reloc_at):
+        seg, off = struct.unpack_from('<H', img, p)[0], struct.unpack_from('<H', img, p - 2)[0] if p >= 2 else 0
+        if seg < im.dgroup and img[seg * 16 + off:][:3] == STRONG_SIGS[0]:
+            far.append((p, seg, off))
+    known = sorted(codesegs | {seg for _, seg, _ in far})
 
     def seg_end(seg):
         later = [c for c in known if c > seg]
@@ -410,6 +418,7 @@ def code_pointers(im, entries, bodies, codesegs, tables=False):
             off = struct.unpack_from('<H', img, p - 2)[0]
             if seg * 16 + off < seg_end(seg) and im.decode(seg, off) is not None:
                 out.add((seg, off))
+    out |= {(seg, off) for p, seg, off in far if seg not in codesegs and p not in covered}
 
     for lin, body in bodies.items():
         cs = entries[lin]
@@ -676,6 +685,9 @@ def lift(game):
                                                 cs * 16, entry_addr=lin - cs * 16)
                 except ValueError as e:
                     sys.exit(f'{names[lin]} (cs {cs:04X}): {e}; writers: ' + str([(hex(k), v) for k, v in SMC_WRITERS.items() if abs(k - int(str(e).split()[-1], 16)) < 6]))
+                # A divide that faults runs again if the INT 0 handler returns to it.
+                body = re.sub(r'^( *)(\{.*)recomp_div0\("\w+"\); \} \}',
+                              r'\1for (;;) \2if (div_fault(cpu)) continue; } break; }', body, flags=re.M)
                 for line in body.split('\n'):
                     if 'UNHANDLED' in line or 'needs dispatch' in line:
                         k = line.split('/*')[-1].strip(' */')

@@ -44,7 +44,7 @@ void     port_out16(CPU *cpu, uint16_t port, uint16_t v);
 void recomp_dispatch(CPU *cpu, uint16_t seg, uint16_t off);   /* jmp: no frame */
 void dispatch_near(CPU *cpu, uint16_t cs, uint16_t off);      /* call: 2-byte frame pushed */
 void dispatch_far(CPU *cpu, uint16_t seg, uint16_t off);      /* call: 4-byte frame pushed */
-void recomp_div0(const char *what);
+int  div_fault(CPU *cpu);                                      /* 1: run the divide again */
 int  cpu_lar(CPU *cpu, uint16_t sel, uint16_t *out);
 int  cpu_lsl(CPU *cpu, uint16_t sel, uint16_t *out);
 

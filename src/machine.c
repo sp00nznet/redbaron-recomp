@@ -262,6 +262,9 @@ static void miss(const char *how, uint16_t seg, uint16_t off)
     }
     fprintf(stderr, "[miss] %s %04X:%04X (image %05X)\n", how, seg, off,
             (unsigned)(((int32_t)seg - LOAD_SEG) * 16 + off));
+#ifdef RECOMP_TRACE
+    recomp_trace_dump("miss");
+#endif
     { void host_backtrace(void); host_backtrace(); }
     char p[256]; snprintf(p, sizeof p, "work/%s/misses.txt", g_prog->id);
     FILE *f = fopen(p, "a");
@@ -484,14 +487,23 @@ void machine_new_program(void)
     if (g_prog) memset(g_prog->blob_seg, 0, g_prog->blob_slots * sizeof g_prog->blob_seg[0]);
 }
 
-void recomp_div0(const char *what)
+/* A divide that faulted at cs:ip. RB.EXE hooks INT 0: its handler halves the
+ * dividend and returns to the divide, over and over until the quotient fits, so
+ * the lifted divide runs again for as long as this says so. */
+int div_fault(CPU *cpu)
 {
-    fprintf(stderr, "[cpu] divide by zero (%s)\n", what);
-#ifdef RECOMP_TRACE
-    recomp_trace_dump("div0");
-#endif
-    { void host_backtrace(void); host_backtrace(); }
-    call_vector(&g_cpu, 0);
+    const uint8_t *v = cpu->mem;
+    uint16_t seg = (uint16_t)(v[2] | v[3] << 8), ip = cpu->ip, ax = cpu->ax, dx = cpu->dx;
+    void (*fn)(CPU *) = seg == bios_stub_seg() ? NULL : lookup(seg, (uint16_t)(v[0] | v[1] << 8));
+    if (fn) {
+        push16(cpu, cpu->flags); push16(cpu, cpu->cs); push16(cpu, ip);
+        cpu->flags &= ~(FLAG_IF | FLAG_TF);
+        fn(cpu);
+        if (cpu->ret_ip != ip) return 0;                    /* it stepped over the divide */
+        if (cpu->ax != ax || cpu->dx != dx) return 1;
+    }
+    fprintf(stderr, "[cpu] divide by zero at %04X:%04X\n", cpu->cs, ip);   /* the real thing would hang here, or stop */
+    return 0;
 }
 
 int cpu_lar(CPU *cpu, uint16_t sel, uint16_t *out) { (void)cpu; (void)sel; (void)out; return 0; }
