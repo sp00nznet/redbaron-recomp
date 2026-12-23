@@ -296,6 +296,24 @@ void bios_key_push(uint8_t scan, uint8_t ascii)
     if (n != kb_head) { keybuf[kb_tail] = (uint16_t)(scan << 8 | ascii); kb_tail = n; }
 }
 
+/* One step of a wait: time moves on, and a windowed run gives the CPU back. */
+void guest_wait(CPU *cpu)
+{
+    recomp_tick(cpu);
+    if (g_opt.headless && !g_opt.realtime) return;
+#ifdef _WIN32
+    /* Sleep(1) is 15 ms for a process with no visible window (Windows 11), and
+     * the frame pace needs better than that */
+    static HANDLE t;
+    LARGE_INTEGER due; due.QuadPart = -10000;            /* 1 ms */
+    if (!t) t = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    if (t && SetWaitableTimer(t, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(t, 20);
+    else Sleep(1);
+#else
+    usleep(1000);
+#endif
+}
+
 static int key_wait(int peek, uint16_t *out)
 {
     for (;;) {
@@ -305,14 +323,7 @@ static int key_wait(int peek, uint16_t *out)
             return 1;
         }
         if (peek) return 0;
-        recomp_tick(&g_cpu);
-        if (!g_opt.headless || g_opt.realtime) {
-#ifdef _WIN32
-            Sleep(1);
-#else
-            usleep(1000);
-#endif
-        }
+        guest_wait(&g_cpu);
     }
 }
 

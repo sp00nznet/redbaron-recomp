@@ -177,9 +177,10 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     return 0xFF;
 }
 
+static void rb_pace(CPU *cpu);
 void port_out8(CPU *cpu, uint16_t port, uint8_t v)
 {
-    (void)cpu;
+    if (port == 0x3D5) { uint8_t i; vga_port_in(0x3D4, &i); if (i == 0x0C || i == 0x0D) rb_pace(cpu); }
     if (vga_port_out(port, v) || audio_port_out(port, v) || machine_port_out(port, v)) return;
     if (port < 0x400 && !warned_ports[port]++) trace("[port] out %03X = %02X\n", port, v);
 }
@@ -373,8 +374,12 @@ uint64_t emu_us(void)
     return g_opt.headless && !g_opt.realtime ? virt_us : host_us() - t_start;
 }
 
+static uint64_t pace_frames, pace_us, pace_ticks;
+
 void machine_report(void)
 {
+    if (pace_us) fprintf(stderr, "[pace] %llu frames flown, %.1f a second; the war ran at %.2f of the Time Scale slider's rate\n",
+                         (unsigned long long)pace_frames, pace_frames * 1e6 / pace_us, pace_ticks / 236.7 * 1e6 / pace_us);
     trace("[time] %llu polls, %.1f s emulated\n", (unsigned long long)polls, emu_us() / 1e6);
 }
 
@@ -417,6 +422,39 @@ void recomp_tick(CPU *cpu)
 
     host_frame();
     busy = 0;
+}
+
+/* RB.EXE's frame pace. The flying loop (rb_26CA5) times each frame with the
+ * 236.7 Hz tick it counts down from 1FFh at DS:3CC3, rounds that down to a
+ * multiple of 4 and steps the world by ticks / rate, but never by less than a
+ * quarter: DS:4506 is the rate, from the Time Scale slider (80..10, 33 as
+ * shipped), and 20 the fixed one. A frame drawn faster than that therefore
+ * runs the war too fast. The 1994 build only holds it down with a wait on the
+ * DOS clock (18.2 a second), outside the measured part of the frame, so its
+ * tempo still followed the CPU. So hold each page flip until the frame has
+ * lasted the smallest step the game can take: the tempo is then what the
+ * slider says on any machine (12 ticks, 19.7 frames a second, as shipped). */
+#define RB_DS 0x4399u
+static void rb_pace(CPU *cpu)
+{
+    if (!g_prog || strcmp(g_prog->id, "rb") || in_irq || busy) return;
+    unsigned rate = mem_read16(cpu, RB_DS, 0x4506);
+    unsigned ticks = rate > 20 && rate <= 80 ? (rate + 3) / 4 : 5;
+    ticks = (ticks + 3) & ~3u;
+    uint64_t give_up = emu_us() + 200000;
+    while ((cpu->flags & FLAG_IF) && emu_us() < give_up) {
+        unsigned left = mem_read16(cpu, RB_DS, 0x3CC3);
+        if (left > 0x1FF || 0x1FF - left >= ticks) break;
+        guest_wait(cpu);
+    }
+    /* what came of it, for machine_report: flying time stepped against time passed */
+    static uint64_t last;
+    uint64_t now = emu_us();
+    unsigned left = mem_read16(cpu, RB_DS, 0x3CC3);
+    if (left <= 0x1FF && last && now - last < 250000) {
+        pace_frames++; pace_us += now - last; pace_ticks += (0x1FF - left) & ~3u;
+    }
+    last = now;
 }
 
 void machine_init(void)

@@ -122,7 +122,6 @@ static unsigned __stdcall game_thread(void *unused)
 {
     (void)unused;
     { ULONG keep = 65536; SetThreadStackGuarantee(&keep); }
-    timeBeginPeriod(1);
     run_programs();
     present_close();
     return 0;
@@ -181,6 +180,7 @@ int main(int argc, char **argv)
     mkdirs(g_opt.savedir, "TAPES"); mkdirs(g_opt.savedir, "CUSTOM");
 #ifdef _WIN32
     { ULONG keep = 65536; SetThreadStackGuarantee(&keep); }
+    timeBeginPeriod(1);                  /* the frame pace waits in 1 ms steps */
     AddVectoredExceptionHandler(1, crashed);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
 #endif
