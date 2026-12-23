@@ -2,8 +2,8 @@
 
 What works today is in [docs/STATUS.md](docs/STATUS.md).
 
-1. **A mission to its end**: shoot an ace down, land, and see the debriefing and
-   the career move on. So far missions are left through the game's own menu.
+1. **A victory**: shoot an ace down and see it in the debriefing and the pilot's
+   record. So far missions end in a crash, a death or a return to base.
 2. **Joystick and pad.** The game port answers "no joystick"; a pad through the
    shared presenter should drive the two axes and the buttons, so that the game's own
    calibration works.

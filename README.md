@@ -89,8 +89,8 @@ recorder and the mission builder run from the lifted code.
 | Lift (`tools/lift.py`) | About 4,500 functions; pcrecomp's own decoder |
 | Title, credits, menus | Working |
 | Flying | Working: stick, guns, look and outside views, enemies that shoot back |
-| Career | Starts, and its first mission flies |
-| Ending a mission by winning, dying or landing | Not reached yet |
+| Career | Missions fly one after another, and the pilot's record is kept (leave through Quit, which saves it) |
+| Ending a mission | Crash, death or return to base, through to the debriefing; no victory scored yet |
 | Mission recorder and builder | Tapes play; the builder opens |
 | Sound | AdLib (OPL2 via ymfm, BSD-3-Clause) |
 | Joystick | Not yet |
@@ -105,6 +105,13 @@ build\Release\redbaron.exe --headless --mute --seconds 24 --keys "3000:ESC,5000:
 
 Headless runs are deterministic: no window, no sound device, frames from the
 game's framebuffer. That one flies against Richthofen, banks right and fires.
+This one sets the realism to Expert, dives into the ground and goes through the
+debriefing to the main menu:
+
+```
+build\Release\redbaron.exe --headless --mute --save work\crash --seconds 97 --keys "3000:ESC,6000:DOWN,7000:ENTER,10000:ENTER,13000:CLICK@177;185,15000:CLICK@270;41,16500:CLICK@256;174,19000:CLICK@276;185,22000:DOWN,23000:ENTER,27000:UP+20000,50000:ENTER,70000:ENTER,80000:ENTER,90000:ENTER" --shot-at "87000:debriefing.bmp,95000:menu.bmp"
+```
+
 `py tools\livetest.py` runs the normal window on an invisible desktop and flies
 with real key messages.
 
@@ -116,7 +123,8 @@ All from the recompiled game's own framebuffer.
 |---|---|
 | ![Title](docs/screenshots/title.png) | ![Main menu](docs/screenshots/menu.png) |
 | ![A career mission](docs/screenshots/career.png) | ![The outside view](docs/screenshots/chase.png) |
-| ![The mission recorder](docs/screenshots/recorder.png) | ![The mission builder](docs/screenshots/builder.png) |
+| ![The debriefing](docs/screenshots/debriefing.png) | ![The mission recorder](docs/screenshots/recorder.png) |
+| ![The mission builder](docs/screenshots/builder.png) | |
 
 ## Credits and references
 

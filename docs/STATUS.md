@@ -40,7 +40,7 @@ word from the manual, and nothing was removed or changed.
 
 | | functions | instructions | undecodable targets |
 |---|---|---|---|
-| `PS.EXE` + drivers | 1730 | 97,501 | 3 |
+| `PS.EXE` + drivers | 1731 | 97,217 | 3 |
 | `RB.EXE` + drivers | 1979 | 113,697 | 1 |
 | `RBMB.EXE` + drivers | 845 | 46,145 | 1 |
 
@@ -58,6 +58,14 @@ What the lift had to learn, beyond the Stunts recomp's:
 - **Far calls by hand**: `push cs / push label / push seg:off / retf`, in the
   external cameras. pcrecomp's `push_calls`, with the site found by pattern.
 - **A register loaded from a table of code addresses** in the drivers.
+- **Divides that fault on purpose.** `RB.EXE` hooks INT 0 (`rb_32C10`): the handler
+  halves the dividend and returns to the same divide until the quotient fits. The
+  lifted divide now runs again too (`div_fault`); before, a steep dive showed a
+  band of sky or water across the ground.
+- **A segment only data points into.** `PS.EXE`'s mission builders (segment 1260)
+  were taken for part of the segment before, so their switch read the wrong
+  table and a Balloon Defense mission ended in "A SHELL system error has
+  occured". Far pointers in data now mark where a segment starts.
 
 ## What runs
 
@@ -67,7 +75,9 @@ What the lift had to learn, beyond the Stunts recomp's:
 | Single missions | Historic mission and dogfight with an ace flown: stick (arrow keys), guns, look and outside views, F10 preferences, being shot at |
 | Career | Started, assigned to a Jasta, first mission flown with wingmen |
 | Leaving a mission | Abort returns to the menu, restart restarts |
-| A mission won, lost or landed; the debriefing | Not reached yet |
+| Ending a mission | Crashed, shot down, killed by flak or returned to base: "Your mission is over", the picture, the debriefing, back to the main menu or the aerodrome. A victory: not scored yet |
+| The career's record | Moves on after a mission (1st, 2nd mission; Oct. to Nov. 1916) and is there after a restart. The game writes `ROSTER.DAT` when the next flight starts and at Quit, so closing the window after a debriefing loses that mission |
+| Outside views | The black strip below them is the game's: its view table in `RB.EXE` ends the picture at line 140 (F7 to F9) or 160 (F5, F6), and `rb_1AF93` fills lines 141 to 199 with colour 208, black in `BARON.PAL`; messages go there. The same at every detail setting |
 | Mission recorder | The CD's tapes load and play. A mission was recorded and saved as `TAPES\ABC.TAP`; playing that one back: not tried |
 | Mission builder | Opens on its map; editing and saving not tried |
 | Plane viewer, other options, quit | Working |
@@ -78,7 +88,7 @@ What the lift had to learn, beyond the Stunts recomp's:
 Checked on 2026-12-23 on a clean Windows VM: `Setup.cmd` from a fresh clone and
 the CD's image to the shortcut (4 minutes, tools already there), then
 `tools/livetest.py` on what it built: 307 frames flown under real key
-messages in the real window, 19.7 a second, PASS. That test needs a logged-in
+messages in the real window, 19.7 a second, PASS (and again after the fixes to divides and segments). That test needs a logged-in
 session; over ssh it finds no window.
 
 ## Pace
