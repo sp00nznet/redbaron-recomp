@@ -43,6 +43,7 @@ void     fatal(const char *fmt, ...);
 /* dos.c */
 void dos_boot(CPU *cpu, const Program *p);
 void dos_exit(int code);              /* the program is over: longjmps back to main */
+extern int g_rb_paced;                /* the last page flip closed a flying frame of RB.EXE */
 void guest_wait(CPU *cpu);            /* one poll of a wait */
 void host_quit(void);                 /* the player closed the window, or --seconds is up */
 extern int g_quit;

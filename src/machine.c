@@ -435,8 +435,10 @@ void recomp_tick(CPU *cpu)
  * lasted the smallest step the game can take: the tempo is then what the
  * slider says on any machine (12 ticks, 19.7 frames a second, as shipped). */
 #define RB_DS 0x4399u
+int g_rb_paced;
 static void rb_pace(CPU *cpu)
 {
+    g_rb_paced = 0;
     if (!g_prog || strcmp(g_prog->id, "rb") || in_irq || busy) return;
     unsigned rate = mem_read16(cpu, RB_DS, 0x4506);
     unsigned ticks = rate > 20 && rate <= 80 ? (rate + 3) / 4 : 5;
@@ -447,14 +449,25 @@ static void rb_pace(CPU *cpu)
         if (left > 0x1FF || 0x1FF - left >= ticks) break;
         guest_wait(cpu);
     }
-    /* what came of it, for machine_report: flying time stepped against time passed */
     static uint64_t last;
-    uint64_t now = emu_us();
-    unsigned left = mem_read16(cpu, RB_DS, 0x3CC3);
-    if (left <= 0x1FF && last && now - last < 250000) {
-        pace_frames++; pace_us += now - last; pace_ticks += (0x1FF - left) & ~3u;
+    static unsigned last_frame;
+    unsigned left = mem_read16(cpu, RB_DS, 0x3CC3), frame = mem_read16(cpu, RB_DS, 0x6D51);
+    g_rb_paced = left <= 0x1FF && left > 0x1FF - 118;      /* the counter runs out in the tape player */
+    if (g_rb_paced) {
+        /* what came of it, for machine_report: flying time stepped against time passed */
+        uint64_t now = emu_us();
+        if (last && now - last < 250000) { pace_frames++; pace_us += now - last; pace_ticks += (0x1FF - left) & ~3u; }
+    } else if (frame != last_frame) {
+        /* The tape player steps each frame by the ticks it was recorded with
+         * (DS:4504) and shows it as soon as the DOS clock has moved, which
+         * plays a tape made on a slow PC four times too fast. Show it as long
+         * as it lasted; fast forward still skips frames. */
+        unsigned was = mem_read16(cpu, RB_DS, 0x4504);
+        uint64_t until = last + (was <= 118 ? was * 4225ull : 0);
+        while ((cpu->flags & FLAG_IF) && emu_us() < until) guest_wait(cpu);
     }
-    last = now;
+    last_frame = frame;
+    last = emu_us();
 }
 
 void machine_init(void)

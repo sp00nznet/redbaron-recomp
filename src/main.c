@@ -131,6 +131,9 @@ static unsigned __stdcall watchdog(void *ms)
 {
     Sleep((DWORD)(uintptr_t)ms);
     fprintf(stderr, "[watchdog] time is up\n");
+#ifdef RECOMP_TRACE
+    { void recomp_trace_dump(const char *); recomp_trace_dump("watchdog"); }
+#endif
     fflush(NULL);
     TerminateProcess(GetCurrentProcess(), 3);
     return 0;

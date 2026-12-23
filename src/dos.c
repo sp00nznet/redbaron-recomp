@@ -478,7 +478,13 @@ void dos_int21(CPU *c)
         c->dl = (uint8_t)tm.tm_mday; c->al = (uint8_t)tm.tm_wday; break; }
     case 0x2C: { struct tm tm; dos_clock(&tm);
         c->ch = (uint8_t)tm.tm_hour; c->cl = (uint8_t)tm.tm_min; c->dh = (uint8_t)tm.tm_sec;
-        c->dl = (uint8_t)((emu_us() / 10000) % 100); break; }
+        /* DOS's clock moves with the BIOS tick, 18.2 times a second, and RB.EXE's
+         * tape player plays one frame each time it moves. The flying loop waits
+         * on it too, after its frame has been held to length (rb_pace): there
+         * it gets the real hundredth, or that wait would come on top. */
+        uint64_t us = emu_us();
+        if (!g_rb_paced) us -= us % 54925;
+        c->dl = (uint8_t)((us / 10000) % 100); break; }
     case 0x2F: c->es = dta_seg; c->bx = dta_off; break;
     case 0x30: c->ax = 0x0005; c->bx = 0; c->cx = 0; break;   /* DOS 5.0 */
     case 0x33: if (c->al == 0) c->dl = 0; break;
