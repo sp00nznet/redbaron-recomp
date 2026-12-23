@@ -50,6 +50,7 @@ void hd_poly(CPU *cpu);
 void hd_circle(CPU *cpu);
 void hd_draw_end(void);
 void hd_horizon(CPU *cpu);
+void hd_level_horizon(CPU *cpu);
 void hd_horizon_end(void);
 
 /* ---- indirect control flow ---- */

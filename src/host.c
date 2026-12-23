@@ -58,7 +58,7 @@ static void rb_key(int sc, int down)
 {
     static uint8_t held[512];
     int k = (sc & 0x7F) | ((sc & 0xFF00) ? 0x100 : 0);
-    if (down && held[k]) return;              /* the game does its own repeat */
+    if (held[k] == !!down) return;            /* the game does its own repeat; nor a key-up whose press a menu took */
     held[k] = (uint8_t)down;
     if (k & 0x100) kbd_scancode(0xE0);
     kbd_scancode((uint8_t)((k & 0x7F) | (down ? 0 : 0x80)));
@@ -85,14 +85,14 @@ static const char pad_defaults[] =
     "; Red Baron's pad. The left stick flies, the right stick is the rudder\n"
     "; (left, right) and the throttle (up, down); so are the triggers: right up,\n"
     "; left down. JOY1 and JOY2 are the game's joystick buttons: fire, and hold\n"
-    "; for the rudder on the stick. Anything else is a key: ENTER, ESC, F1..F12, A..Z\n"
+    "; for the rudder on the stick. Anything else is a key: ENTER, ESCAPE, F1..F12, A..Z\n"
     "a = JOY1\n"
     "b = JOY2\n"
     "x = U\n"
     "y = F7\n"
     "lb = F3\n"
     "rb = F4\n"
-    "start = ESC\n"
+    "start = ESCAPE\n"
     "back = F10\n"
     "left_stick = C\n"
     "right_stick = F1\n"
@@ -149,7 +149,7 @@ void host_snapshot(const char *path)
 {
     uint32_t *px = frame;
     vga_compose(frame, &fw, &fh);
-    if ((g_hd || g_smooth) && vga_mode() == 0x13 && (px = malloc((size_t)g_size_w * g_size_h * 4)) != NULL) {
+    if (g_opt.headless && (g_hd || g_smooth) && vga_mode() == 0x13 && (px = malloc((size_t)g_size_w * g_size_h * 4)) != NULL) {
         hd_capture(); hd_take();
         fw = g_hd ? g_size_w : 320; fh = g_hd ? g_size_h : fh;
         hd_compose(px, fw, fh, 0);
@@ -347,7 +347,8 @@ void host_frame(void)
     static uint64_t closing;
     if (g_quit == 2 && !closing) closing = now;
     if ((g_quit && !(g_quit == 2 && g_unsaved && !strcmp(g_prog->id, "ps") && now - closing < 60 * PIT_HZ)) || (g_opt.seconds > 0 && now >= (uint64_t)(g_opt.seconds * PIT_HZ))) host_quit();
-    if (g_opt.headless || now - last < (uint64_t)(PIT_HZ / 70)) return;
+    if (g_opt.headless || (now - last < (uint64_t)(PIT_HZ / 70) && !hd_new)) return;
+    hd_new = 0;
     last = now;
     vga_compose(frame, &fw, &fh);
     EnterCriticalSection(&lock);

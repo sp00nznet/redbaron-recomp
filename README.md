@@ -57,8 +57,9 @@ the game writes go to `saves\`; `game\` is only read.
 the arrow keys are the stick, Space fires, F2 to F4 look around, F5 to F9 are the
 outside views, F10 the detail and Time Scale panel, Esc leaves. The rest is in the
 manual on your CD. The window is the shared pcrecomp presenter's: F11 or Alt+Enter
-toggles fullscreen, F12 changes the scaling, Ctrl+Shift+F10 opens its
-menu. Options are listed at the top of [`src/main.c`](src/main.c).
+toggles fullscreen, F12 changes the scaling, Ctrl+Shift+F10 or a right-click on
+the black bars opens its menu (F9 and F10 stay the game's), and its settings are
+kept in `redbaron.ini` beside the program. Options are listed at the top of [`src/main.c`](src/main.c).
 
 ## What the recompilation changes
 
@@ -69,7 +70,31 @@ second as shipped, and the war runs at the rate the game's own Time Scale slider
 says. Tapes in the mission recorder play at the length they were recorded
 at. How that was worked out: [docs/STATUS.md](docs/STATUS.md#pace).
 
-Nothing else is changed yet: the picture is the game's own 320x200, scaled.
+**A joystick, and a pad on it.** The game port answers as a joystick with rudder
+and throttle. The left stick flies, the right one is the rudder and the throttle (so are
+the triggers), A fires, B holds the rudder on the stick, X clears a jam,
+Y goes outside, LB and RB look around, Start is Esc and Back is F10.
+Everything but the sticks and triggers can be changed in `controller.ini`. The CD's settings say
+"joystick off"; the first run turns it on, and the game's Preferences
+turn it off again. Alt+C in the air is the game's own calibration.
+
+**Closing the window after a mission keeps it.** The game writes a career only when
+the next flight starts or at its own Quit. When the window closes
+on the pages after a mission, they are answered with Enter until the mission has
+counted, and the roster is saved as Quit does it; the one before stays as
+`ROSTER.BAK`. **A career mission still being flown is lost.**
+
+**Two settings, both off at first**, in the window's menu:
+
+- *World at the window's resolution*: sky, ground and aircraft are drawn again from
+  the game's own polygons at the window's size. The cockpit, the gauges, smoke
+  and messages stay the game's pixels, scaled.
+- *Smooth motion between the game's frames*: the world is drawn between the last two of the
+  19.7 steps a second, at your screen's rate, one step (51 ms) behind. The game
+  still steps as it did.
+
+`--classic` runs without either. The view is not made wider: the game
+clips its world and draws its cockpits to 320 pixels.
 
 **A Nintendo 3DS port?** Plausible on the New 3DS. In flight the game takes
 4.6% of one core of a Ryzen 5 7600X, 2.1% (1.1 ms a frame) without the sound
@@ -89,11 +114,11 @@ recorder and the mission builder run from the lifted code.
 | Lift (`tools/lift.py`) | About 4,500 functions; pcrecomp's own decoder |
 | Title, credits, menus | Working |
 | Flying | Working: stick, guns, look and outside views, enemies that shoot back |
-| Career | Missions fly one after another, and the pilot's record is kept (leave through Quit, which saves it) |
-| Ending a mission | Crash, death or return to base, through to the debriefing; no victory scored yet |
-| Mission recorder and builder | Tapes play; the builder opens |
+| Career | Missions fly one after another; victories and medals reach the pilot's record and are there after a restart |
+| Ending a mission | Victory, crash, death or return to base, through to the debriefing |
+| Mission recorder and builder | A mission recorded, saved and played back; one built, saved and flown |
 | Sound | AdLib (OPL2 via ymfm, BSD-3-Clause) |
-| Joystick | Not yet |
+| Joystick, pad | Working, with the game's own calibration |
 
 The details, and each wall and its fix: [docs/STATUS.md](docs/STATUS.md).
 
@@ -113,18 +138,22 @@ build\Release\redbaron.exe --headless --mute --save work\crash --seconds 97 --ke
 ```
 
 `py tools\livetest.py` runs the normal window on an invisible desktop and flies
-with real key messages.
+with real key messages. `py tools\hdcheck.py` flies one script with and without the
+two settings and compares the game's memory and pictures.
 
 ## Screenshots
 
-All from the recompiled game's own framebuffer.
+All from the recompiled game's own frames.
+
+![Richthofen shot down: the world at 1280x960, over the game's own cockpit](docs/screenshots/hd.png)
 
 | | |
 |---|---|
 | ![Title](docs/screenshots/title.png) | ![Main menu](docs/screenshots/menu.png) |
 | ![A career mission](docs/screenshots/career.png) | ![The outside view](docs/screenshots/chase.png) |
 | ![The debriefing](docs/screenshots/debriefing.png) | ![The mission recorder](docs/screenshots/recorder.png) |
-| ![The mission builder](docs/screenshots/builder.png) | |
+| ![The mission builder](docs/screenshots/builder.png) | ![Three victories in a pilot's record](docs/screenshots/record.png) |
+| ![Three victories in a debriefing](docs/screenshots/victory.png) | ![The outside view at 1280x960](docs/screenshots/hd-chase.png) |
 
 ## Credits and references
 

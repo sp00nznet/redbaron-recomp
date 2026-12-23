@@ -62,6 +62,7 @@ HOOKS = {
     # src/hd3d.c: the 3D world, from the routines that draw it
     'rb_3E1DF': ('hd_scene(cpu);', 'hd_scene_end(cpu);'),
     'rb_39456': ('hd_horizon(cpu);', 'hd_horizon_end();'),
+    'rb_399BF': ('hd_level_horizon(cpu);', 'hd_horizon_end();'),
     'rb_3F9D0': ('hd_object(cpu);', ''),
     'rb_2F34B': ('hd_poly(cpu);', 'hd_draw_end();'),
     'rb_30DE5': ('hd_circle(cpu);', 'hd_draw_end();'),

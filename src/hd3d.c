@@ -38,17 +38,19 @@ typedef struct {
     int nobj, nprim, nvert, sky;
     int x0, x1, y0, y1;                 /* the viewport, inclusive */
     float cx, cy, focal, znear;
-    uint8_t csky, cground;
+    uint8_t csky, cground, nband;       /* a level camera's sky is bands, from the horizon up */
+    uint8_t band[32]; float bandh[32];
     uint16_t pitch, roll, ppitch, proll;
     uint16_t view, mode, camera;
     uint64_t at, step;                  /* when it was shown, and how long after the last */
     Obj obj[MAXOBJ]; Prim prim[MAXPRIM]; int16_t vert[MAXVERT][3];
 } Scene;
 
-int g_hd, g_smooth;
+int g_hd, g_smooth, hd_new;
 static Scene scenes[2], *build = &scenes[0], *shown = &scenes[1];
 static int building, pending, horizon, tagging;
 static struct { uint16_t ptr; uint16_t rec; } cur;
+static uint64_t drawings, draw_us;
 static uint64_t steps, matched, objects, dropped;
 
 static uint64_t now_us(void) { return g_opt.headless ? emu_us() : host_us(); }
@@ -112,7 +114,7 @@ void hd_flip(void)
     uint64_t t = now_us(), last = shown->at;
     Scene *s = shown; shown = build; build = s;
     shown->at = t; shown->step = t - last;
-    steps++;
+    steps++; hd_new = 1;
 }
 
 void hd_object(CPU *cpu) { cur.ptr = ARG(0); cur.rec = cur.ptr == 0x8684 ? cpu->di : cur.ptr; }   /* rb_3F9D0 */
@@ -186,8 +188,19 @@ void hd_horizon(CPU *cpu)               /* rb_39456(color, color, pitch, roll, f
     uint8_t up = (uint8_t)ARG(0), down = (uint8_t)ARG(1);
     lens(cpu);
     build->csky = ink(cpu, up, 0); build->cground = ink(cpu, down, 0);
-    build->pitch = ARG(2); build->roll = ARG(3); build->sky = 1;
+    build->pitch = ARG(2); build->roll = ARG(3); build->sky = 1; build->nband = 0;
     horizon = 1; tag(1);
+}
+void hd_level_horizon(CPU *cpu)         /* rb_399BF, the same arguments: the roll is not looked at */
+{
+    hd_horizon(cpu);
+    if (!horizon) return;
+    int last = SW(0x3EEE), c = W(0x3EF0) & 255;             /* rb_3EDCE */
+    build->roll = 0;
+    for (; c >= last && build->nband < 32; c--, build->nband++) {
+        build->band[build->nband] = ink(cpu, (uint8_t)c, 0);
+        build->bandh[build->nband] = (int16_t)W(W(0x3F12) + 2 * (c - last));
+    }
 }
 void hd_horizon_end(void) { if (horizon) { horizon = 0; tag(0); } }
 
@@ -195,6 +208,7 @@ void hd_report(void)
 {
     if (steps) fprintf(stderr, "[hd] %llu pictures, %llu objects, %.1f%% found in the picture before, %llu left out\n",
                        (unsigned long long)steps, (unsigned long long)objects, objects ? 100.0 * matched / objects : 0, (unsigned long long)dropped);
+    if (drawings) fprintf(stderr, "[hd] drawn %llu times, %.1f ms each\n", (unsigned long long)drawings, draw_us / 1000.0 / drawings);
 }
 
 /* ---- the picture ------------------------------------------------------------- */
@@ -299,10 +313,19 @@ static void background(const Scene *s, float t)
 #undef SWAP
     double a = p * 3.14159265358979 / 32768, b = r * 3.14159265358979 / 32768, c = fabs(cos(a));
     double dist = sin(a) / (c < 1e-4 ? 1e-4 : c) * s->focal, nx = sin(b), ny = cos(b);
+    int flipped = up == pal[s->cground] && up != down;
     double px0 = s->cx + dist * nx + 0.5, py0 = s->cy + dist * ny + 0.5;
     for (int y = cy0; y < cy1; y++) {
         double e = ((y + 0.5) / sy - py0) * ny;         /* below the line where ((x - px0) nx + e) > 0 */
         uint32_t *o = out + (size_t)y * ow;
+        if (s->nband) {
+            double d = flipped ? e : -e;                /* into the sky */
+            int k = 0;
+            for (double top = s->bandh[0]; k < s->nband - 1 && d >= top; top += s->bandh[k]) k++;
+            uint32_t c = d > 0 ? pal[s->band[k]] : pal[s->cground];
+            for (int x = cx0; x < cx1; x++) o[x] = c;
+            continue;
+        }
         double at = fabs(nx) < 1e-9 ? (e > 0 ? -1e9 : 1e9) : (px0 - e / nx) * sx - 0.5;
         int split = at < cx0 ? cx0 : at > cx1 ? cx1 : (int)ceil(at);
         uint32_t left = nx >= 0 ? up : down, right = nx >= 0 ? down : up;
@@ -381,6 +404,7 @@ int hd_compose(uint32_t *dst, int w, int h, uint64_t at)
 {
     static uint32_t *layer; static int cap;
     if (cap < w * h) { free(layer); layer = malloc((size_t)w * h * 4); cap = layer ? w * h : 0; if (!layer) return 0; }
+    uint64_t began = host_us();
     int any = 0, moving = 0, rows = pic.rows;
     uint8_t (*px)[320] = pic.px, (*tg)[320] = pic.tag;
     if (rows < 1) return 0;
@@ -418,5 +442,6 @@ int hd_compose(uint32_t *dst, int w, int h, uint64_t at)
             o[x] = c00;
         }
     }
+    drawings++; draw_us += host_us() - began;
     return moving;
 }
