@@ -7,3 +7,4 @@ saves/
 *.mp4
 *.log
 __pycache__/
+/*.lnk

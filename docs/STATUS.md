@@ -1,0 +1,98 @@
+# Status
+
+State of the recompilation, and what each wall was. Everything here was seen in
+frames from the game's own framebuffer unless it says otherwise.
+
+## The programs
+
+The CD (`REDBARON\`) starts from `BARONCD.BAT`, which runs `GCD.COM`
+(742 bytes; `BARON.COM` on an installed copy is the same file). It
+
+1. writes 029Ah to 0:0510 and the free paragraphs to 0:0512. The programs stop
+   with "run Red Baron by typing 'BARONCD'" when 0:0510 is not theirs;
+2. runs `PS.EXE`: title, credits, menus, careers, debriefings;
+3. loops on the exit code: 1 `PS.EXE`, 2 `RB.EXE` (flying, and the tape
+   player), 3 `RBMB.EXE` (the mission builder), 0 back to DOS.
+
+`RB.EXE` leaves 03E7h at 0:0510 and `RBMB.EXE` 0457h, which is how `PS.EXE`
+knows to go to the menu instead of the title. The missions themselves travel in
+`SIM.IN`, `SIM.OUT` and `SCRIPT.DAT`. All three are plain Borland C++ MZ
+programs: no packer, no overlays. The video and sound code is not in them:
+`VMCODE2.OVL` (chunk `OVL:VGA`) and `SXCODE2.OVL` (chunk `SSM:ADL`), LZW-packed
+in the `VOLUME.00x` archive, are read into the heap and far-called.
+`tools/lift.py` unpacks and lifts those two along with each program.
+
+`main.c` does `GCD.COM`'s part over the three lifted programs in one process.
+
+### Which build
+
+The CD's programs are dated June 1994, Dynamix's own rework ("to run smoothly and
+correctly on any machine available", its README). The Expansion Disk
+has older ones, and installing it over the CD's copy puts them back. Setup
+checks the CRC and takes only the 1994 build.
+
+### Copy protection
+
+None met: neither the menus nor a single mission or a career mission asked for a
+word from the manual, and nothing was removed or changed.
+
+## The lift
+
+| | functions | instructions | undecodable targets |
+|---|---|---|---|
+| `PS.EXE` + drivers | 1730 | 97,501 | 3 |
+| `RB.EXE` + drivers | 1979 | 113,697 | 1 |
+| `RBMB.EXE` + drivers | 845 | 46,145 | 1 |
+
+The undecodable targets are data behind entries the scan guessed wrong; no run
+has reached one (each would be logged as a `[miss]`). 77 instructions
+of forms the lifter does not know sit in three such false functions.
+
+What the lift had to learn, beyond the Stunts recomp's:
+
+- **Near-pointer tables in DGROUP** (`call [bx+table]`) name routines nothing
+  else does: a Borland prologue right behind another routine's return is one.
+- **Jumps into unrolled runs**: the long shift (`add cx, end / jmp cx`, 8 entries)
+  and the ground texture span (`sub dx, ax / jmp dx`, 400 entries, 7 bytes each).
+  The period is read off the code before the run's end.
+- **Far calls by hand**: `push cs / push label / push seg:off / retf`, in the
+  external cameras. pcrecomp's `push_calls`, with the site found by pattern.
+- **A register loaded from a table of code addresses** in the drivers.
+
+## What runs
+
+| Area | State |
+|---|---|
+| Dynamix logo, title, credits | Working |
+| Single missions | Historic mission and dogfight with an ace flown: stick (arrow keys), guns, look and outside views, F10 preferences, being shot at |
+| Career | Started, assigned to a Jasta, first mission flown with wingmen |
+| Leaving a mission | Abort returns to the menu, restart restarts |
+| A mission won, lost or landed; the debriefing | Not reached yet |
+| Mission recorder | The CD's tapes load and play. Recording one: not tried |
+| Mission builder | Opens on its map; editing and saving not tried |
+| Plane viewer, other options, quit | Working |
+| Sound | AdLib music, engine and guns through an emulated OPL2. Checked by level only, not by ear against the original |
+| Mouse | Menus answer clicks |
+| Joystick | Not connected: the port answers "no joystick" |
+
+## Pace
+
+The flying loop of `RB.EXE` (`rb_26CA5`) times each frame with a 236.7 Hz tick
+and steps the world by *ticks / rate*. The rate is the Time Scale slider's:
+80 to 10, 33 as shipped. A step is never less than a quarter, so with the
+slider as shipped a frame counts as at least 8.25 ticks (35 ms) however quickly
+it was drawn. The 1994 build puts one brake on that: each frame waits until the DOS
+clock has moved, and that moves 18.2 times a second. The wait is not part of
+the time measured, so on a fast PC the war runs at 35/55, about 0.64 of the
+slider's rate; on one that takes 50 ms to draw, at about 0.9. In our first
+runs, with a DOS clock that moved every 10 ms, it ran at about twice the rate (by frame count).
+
+The host holds each page flip until the frame has lasted the game's own smallest
+step, rounded up to the 4 ticks it counts in: 12 ticks, 19.7 frames a second, as
+shipped. The tempo is then the slider's at every setting on any machine.
+Measured over real time (`--realtime`) and emulated time: 19.7 frames a second,
+1.00 of the slider's rate, both. No original was timed next to it.
+
+Tapes carry the ticks each frame took when it was recorded (40, about 0.17 s, on the CD's). The
+player shows a frame per move of the DOS clock whatever it took, four times too
+fast for those; the host shows each as long as it lasted.

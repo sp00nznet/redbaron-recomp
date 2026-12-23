@@ -7,7 +7,7 @@ Takes the CD's image, or the disc's drive or a folder with its REDBARON
 directory, and copies that directory (without the Windows manual and
 installer) to game/. The lift is of the CD's own programs, Dynamix's June 1994
 build: the one it made "to run smoothly and correctly on any machine". A hard
-disk copy patched by the 1992 Expansion Disk has older ones, and is refused.
+disk copy patched by the Expansion Disk has older ones, and is refused.
 """
 import os
 import sys
