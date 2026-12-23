@@ -23,6 +23,8 @@
 #endif
 
 static uint8_t vram[0x40000];
+uint8_t vga_tag;                     /* hd3d.c: the 3D world is drawing */
+static uint8_t tags[0x40000];        /* who wrote each byte last: the tag then */
 static uint8_t latch[4];
 static uint8_t seq[8], gc[16], crtc[32], attr[32];
 static uint8_t seq_i, gc_i, crtc_i, attr_i, attr_flip;
@@ -92,8 +94,9 @@ int recomp_mem_write8(CPU *cpu, uint32_t a, uint8_t v)
 #endif
     (void)cpu;
     uint32_t off = a - 0xA0000u;
-    if (chain4) { vram[off] = v; return 1; }
+    if (chain4) { vram[off] = v; tags[off] = vga_tag; return 1; }
     uint8_t mask = seq[2] & 0x0F;
+    for (int i = 0; i < 4; i++) if (mask & (1 << i)) tags[off * 4 + i] = vga_tag;
     uint8_t *p = &vram[off * 4];
     int wmode = gc[5] & 3;
     if (wmode == 0 && !(gc[1] & 0x0F) && !(gc[3]) && gc[8] == 0xFF) {
@@ -275,6 +278,21 @@ void vga_indices(uint8_t (*px)[320], int rows)
     unsigned row = crtc[0x13] ? crtc[0x13] * 8u : 320u;
     for (int y = 0; y < rows; y++)
         for (int x = 0; x < 320; x++) px[y][x] = vram[(start * 4 + y * row + x) & 0x3FFFF];
+}
+/* The unchained picture likewise, and its tags; the rows shown. */
+int vga_page(uint8_t (*px)[320], uint8_t (*tag)[320])
+{
+    unsigned vde = crtc[0x12] | ((crtc[0x07] & 2) << 7) | ((crtc[0x07] & 0x40) << 3);
+    int rows = (int)((vde + 1) / ((crtc[0x09] & 0x1F) + 1));
+    if (rows < 200 || rows > 480) rows = 200;
+    if (chain4) { vga_indices(px, rows); memset(tag, 0, (size_t)rows * 320); return rows; }
+    unsigned start = ((unsigned)crtc[0x0C] << 8) | crtc[0x0D], row = crtc[0x13] ? crtc[0x13] * 2u : 80u;
+    for (int y = 0; y < rows; y++)
+        for (int x = 0; x < 320; x++) {
+            unsigned a = (((start + y * row + (x >> 2)) & 0xFFFF) << 2) | (x & 3);
+            px[y][x] = vram[a]; tag[y][x] = tags[a];
+        }
+    return rows;
 }
 int vga_chained(void) { return mode == 0x13 && chain4; }
 uint32_t vga_color(int i) { return rgb(i); }

@@ -15,6 +15,7 @@
  * See docs/architecture.md, "Time".
  */
 #include "machine.h"
+#include "hd3d.h"
 #ifdef RECOMP_TRACE
 void recomp_trace_dump(const char *why);
 #endif
@@ -204,6 +205,7 @@ static void rb_pace(CPU *cpu);
 void port_out8(CPU *cpu, uint16_t port, uint8_t v)
 {
     if (port == 0x3D5) { uint8_t i; vga_port_in(0x3D4, &i); if (i == 0x0C || i == 0x0D) rb_pace(cpu); }
+    if (port == 0x3D5 && vga_port_out(port, v)) { hd_flip(); return; }
     if (vga_port_out(port, v) || audio_port_out(port, v) || machine_port_out(port, v)) return;
     if (port < 0x400 && !warned_ports[port]++) trace("[port] out %03X = %02X\n", port, v);
 }
@@ -408,6 +410,7 @@ static uint64_t pace_frames, pace_us, pace_ticks;
 
 void machine_report(void)
 {
+    hd_report();
     if (pace_us) fprintf(stderr, "[pace] %llu frames flown, %.1f a second; the war ran at %.2f of the Time Scale slider's rate\n",
                          (unsigned long long)pace_frames, pace_frames * 1e6 / pace_us, pace_ticks / 236.7 * 1e6 / pace_us);
     trace("[time] %llu polls, %.1f s emulated\n", (unsigned long long)polls, emu_us() / 1e6);

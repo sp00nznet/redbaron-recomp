@@ -84,6 +84,8 @@ void vga_dac_get(int i, uint8_t *r, uint8_t *g, uint8_t *b);
 void vga_compose(uint32_t *out, int *w, int *h);
 void vga_indices(uint8_t (*px)[320], int rows);
 int vga_chained(void);
+int vga_page(uint8_t (*px)[320], uint8_t (*tag)[320]);
+extern uint8_t vga_tag;
 uint32_t vga_color(int i);
 extern int g_recomp_tick_budget;
 

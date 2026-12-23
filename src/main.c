@@ -16,6 +16,10 @@
  *   --watchdog N      end the process after N seconds of real time, whatever it does
  *   --keys LIST       scripted input: "ms:KEY[+holdms],..." e.g. "4000:ENTER,6000:ESC"
  *   --start ID        the first program: ps (default), rb or mb
+ *   --hd              the 3D world at the window's resolution (the menu's setting, for this run)
+ *   --smooth          and drawn between the game's frames (likewise)
+ *   --classic         neither, and the plain picture: whatever the settings say
+ *   --size WxH        with --headless --hd: the size of the pictures written
  *   --mute            silence (so does PCRECOMP_MUTE=1)
  *   --trace           log DOS calls to stderr
  *   --shot FILE.bmp   write the last frame at exit
@@ -26,6 +30,7 @@
  */
 #include "machine.h"
 #include "present/present.h"
+#include "hd3d.h"
 #include <setjmp.h>
 #include <stdarg.h>
 #ifdef _WIN32
@@ -38,6 +43,7 @@ Options g_opt;
 extern jmp_buf g_exit_jmp;
 extern int g_exit_code;
 void host_snapshot(const char *path);
+extern int g_size_w, g_size_h;
 
 #define P(id) extern const Program id##_program;
 P(ps) P(rb) P(mb)
@@ -145,16 +151,21 @@ int main(int argc, char **argv)
 {
     static char tail[256] = "-nC:\\SIERRA\\REDBARON";      /* what BARONCD.BAT passes */
     const char *m = getenv("PCRECOMP_MUTE");
-    int args = 0;
+    int args = 0, classic = 0;
     g_opt.datadir = "game"; g_opt.savedir = "saves";
     if (m && *m && *m != '0') g_opt.mute = 1;
     present_load_settings();
+    g_hd = present_ini_int("display", "hd", 0); g_smooth = present_ini_int("display", "smooth", 0);
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
         if (!strcmp(a, "--data") && v) { g_opt.datadir = v; i++; }
         else if (!strcmp(a, "--save") && v) { g_opt.savedir = v; i++; }
         else if (!strcmp(a, "--headless")) g_opt.headless = 1;
+        else if (!strcmp(a, "--hd")) g_hd = 1;
+        else if (!strcmp(a, "--smooth")) g_smooth = 1;
+        else if (!strcmp(a, "--classic")) classic = 1;
+        else if (!strcmp(a, "--size") && v && sscanf(v, "%dx%d", &g_size_w, &g_size_h) == 2) i++;
         else if (!strcmp(a, "--seconds") && v) { g_opt.seconds = atof(v); i++; }
 #ifdef _WIN32
         else if (!strcmp(a, "--watchdog") && v) {
@@ -180,6 +191,8 @@ int main(int argc, char **argv)
         }
         else if (!present_arg(argc, argv, &i)) { fprintf(stderr, "unknown option %s (see the top of src/main.c)\n", a); return 2; }
     }
+    if (classic) { g_hd = g_smooth = 0; g_present.scale = PRESENT_SHARP; g_present.look = 0; }
+    if (g_size_w < 320 || g_size_h < 200 || g_size_w > 3840 || g_size_h > 2880) { fprintf(stderr, "--size: 320x200 to 3840x2880\n"); return 2; }
     g_opt.args = tail;
     mkdirs(g_opt.savedir, "TAPES"); mkdirs(g_opt.savedir, "CUSTOM");
 #ifdef _WIN32

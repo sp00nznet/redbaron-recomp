@@ -43,6 +43,14 @@ void     port_out16(CPU *cpu, uint16_t port, uint16_t v);
 /* ---- hooks tools/lift.py wraps around game routines (HOOKS there) ---- */
 void ps_idle(CPU *cpu);
 void ps_mission_done(void);
+void hd_scene(CPU *cpu);
+void hd_scene_end(CPU *cpu);
+void hd_object(CPU *cpu);
+void hd_poly(CPU *cpu);
+void hd_circle(CPU *cpu);
+void hd_draw_end(void);
+void hd_horizon(CPU *cpu);
+void hd_horizon_end(void);
 
 /* ---- indirect control flow ---- */
 void recomp_dispatch(CPU *cpu, uint16_t seg, uint16_t off);   /* jmp: no frame */

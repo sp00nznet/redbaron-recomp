@@ -9,6 +9,7 @@
  */
 #include "machine.h"
 #include "present/present.h"
+#include "hd3d.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
@@ -16,22 +17,39 @@
 
 #define FRAME_MAX (640 * 480)
 static uint32_t frame[FRAME_MAX];             /* the game thread composes here */
-static int fw = 320, fh = 200;
+static int fw = 320, fh = 200;                /* its size, and what the mouse is measured in */
+int g_size_w = 1440, g_size_h = 1080;         /* --size: the pictures --headless --hd writes */
 
 /* ---- the picture for the window: composed by the game's thread, shown by the window's */
 
 #ifdef _WIN32
 static CRITICAL_SECTION lock;
 static uint32_t ready[FRAME_MAX], shown[FRAME_MAX];
-static int rw, rh;
+static int rw, rh, rgraph;
+static int mw = 320, mh = 200;                /* what the window showed last: the mouse is in it */
 
 static int rb_frame(present_frame *f)
 {
     EnterCriticalSection(&lock);
-    int w = rw, h = rh;
-    memcpy(shown, ready, (size_t)w * h * 4);
+    int w = rw, h = rh, graph = rgraph, fresh = 0;
+    if (graph) fresh = hd_take(); else memcpy(shown, ready, (size_t)w * h * 4);
     LeaveCriticalSection(&lock);
+    if (graph) {                              /* our own drawing (hd3d.c), at the window's size */
+        static uint32_t *big; static int bw, bh, moving, was;
+        int cw = 0, ch = 0;
+        if (g_hd) { present_client(&cw, &ch); if (cw * 3 > ch * 4) cw = ch * 4 / 3; else ch = cw * 3 / 4; }
+        if (cw > 3840) { cw = 3840; ch = 2880; }
+        if (cw < 320 || ch < 200) { cw = 320; ch = rh; }
+        if (cw != bw || ch != bh) { free(big); big = malloc((size_t)cw * ch * 4); bw = cw; bh = ch; fresh = 1; }
+        if (!big) { bw = 0; return 0; }
+        if (fresh || moving || was != g_hd * 2 + g_smooth) moving = hd_compose(big, cw, ch, 0);
+        was = g_hd * 2 + g_smooth;
+        mw = cw; mh = ch;
+        *f = (present_frame){ .px = big, .w = cw, .h = ch, .bpp = 32, .aspect_w = 4, .aspect_h = 3 };
+        return 1;
+    }
     if (!w) return 0;
+    mw = w; mh = h;
     *f = (present_frame){ .px = shown, .w = w, .h = h, .bpp = 32, .aspect_w = 4, .aspect_h = 3 };
     return 1;
 }
@@ -84,14 +102,27 @@ static const char pad_defaults[] =
     "dpad_right = RIGHTARROW\n"
     "stick_deadzone = 0.3\n";
 
-static void rb_mouse(int x, int y, int buttons) { mouse_abs((x + 0.5) / fw, (y + 0.5) / fh, buttons); }
+static void rb_mouse(int x, int y, int buttons) { mouse_abs((x + 0.5) / mw, (y + 0.5) / mh, buttons); }
 static void rb_mute(int on) { g_opt.mute = on; }
+
+static void rb_menu(void *m)
+{
+    AppendMenuA((HMENU)m, MF_STRING | (g_hd ? MF_CHECKED : 0), 1, "World at the window's resolution");
+    AppendMenuA((HMENU)m, MF_STRING | (g_smooth ? MF_CHECKED : 0), 2, "Smooth motion between the game's frames");
+}
+
+static void rb_command(int id)
+{
+    if (id == 1) present_ini_set_int("display", "hd", g_hd = !g_hd);
+    if (id == 2) present_ini_set_int("display", "smooth", g_smooth = !g_smooth);
+}
 
 present_hooks present_title = {
     .name = "Red Baron", .section = "display", .scale = PRESENT_SHARP,
     .game_keys = PRESENT_KEY_F9 | PRESENT_KEY_F10,      /* the sim's views and its detail menu */
     .menu_key = 0x44, .menu_label = "Detail and realism (the game's F10)",
     .frame = rb_frame, .key = rb_key, .mouse = rb_mouse, .mute = rb_mute,
+    .menu = rb_menu, .command = rb_command,
 };
 #else
 #error "Windows only so far (the presenter has an SDL2 side: pcrecomp docs/PRESENT.md)"
@@ -116,14 +147,21 @@ static void wav_header(FILE *f, uint32_t frames)
 /* The game's own frame, as a BMP. */
 void host_snapshot(const char *path)
 {
+    uint32_t *px = frame;
     vga_compose(frame, &fw, &fh);
+    if ((g_hd || g_smooth) && vga_mode() == 0x13 && (px = malloc((size_t)g_size_w * g_size_h * 4)) != NULL) {
+        hd_capture(); hd_take();
+        fw = g_hd ? g_size_w : 320; fh = g_hd ? g_size_h : fh;
+        hd_compose(px, fw, fh, 0);
+    }
     FILE *f = fopen(path, "wb");
     if (!f) return;
     uint32_t img = (uint32_t)(fw * fh * 4);
     struct { uint32_t size, zero, off, hs; int32_t w, h; uint16_t planes, bpp; uint32_t comp, img, rest[4]; } b =
         { 54 + img, 0, 54, 40, fw, -fh, 1, 32, 0, img, { 0 } };
-    fwrite("BM", 1, 2, f); fwrite(&b, 52, 1, f); fwrite(frame, 4, (size_t)fw * fh, f);
+    fwrite("BM", 1, 2, f); fwrite(&b, 52, 1, f); fwrite(px, 4, (size_t)fw * fh, f);
     fclose(f);
+    if (px != frame) free(px);
 }
 
 /* --shot-at "ms:file,...": frames at fixed points in emulated time */
@@ -315,6 +353,8 @@ void host_frame(void)
     EnterCriticalSection(&lock);
     memcpy(ready, frame, (size_t)fw * fh * 4);
     rw = fw; rh = fh;
+    rgraph = (g_hd || g_smooth) && vga_mode() == 0x13;
+    if (rgraph) hd_capture();
     LeaveCriticalSection(&lock);
 }
 
