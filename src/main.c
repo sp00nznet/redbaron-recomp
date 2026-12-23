@@ -108,7 +108,7 @@ static void run_programs(void)
 static LONG CALLBACK crashed(EXCEPTION_POINTERS *e)
 {
     DWORD c = e->ExceptionRecord->ExceptionCode;
-    if ((c & 0xF0000000) != 0xC0000000) { fprintf(stderr, "[exception] %08lX at %p\n", c, e->ExceptionRecord->ExceptionAddress); return EXCEPTION_CONTINUE_SEARCH; }
+    if ((c & 0xF0000000) != 0xC0000000) return EXCEPTION_CONTINUE_SEARCH;
     fprintf(stderr, "[crash] %08lX at %p (image +%lX), guest %s ss:sp %04X:%04X ds %04X es %04X\n", c,
             e->ExceptionRecord->ExceptionAddress,
             (unsigned long)((char *)e->ExceptionRecord->ExceptionAddress - (char *)GetModuleHandleA(NULL)),

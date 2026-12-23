@@ -105,6 +105,8 @@ build\Release\redbaron.exe --headless --mute --seconds 24 --keys "3000:ESC,5000:
 
 Headless runs are deterministic: no window, no sound device, frames from the
 game's framebuffer. That one flies against Richthofen, banks right and fires.
+`py tools\livetest.py` runs the normal window on an invisible desktop and flies
+with real key messages.
 
 ## Screenshots
 

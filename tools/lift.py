@@ -742,9 +742,10 @@ def lift(game):
         for i in range(0, len(im.img), 32):
             f.write(','.join(str(b) for b in im.img[i:i + 32]) + ',' + NL)
         f.write('};' + NL)
+        # sizeof, not the counts' names: those are no constants to MSVC's C
         f.write(f'const Program {game}_program = {{ "{game}", "{exe}", 0x{im.cs:X}, 0x{im.ip:X}, 0x{im.ss:X}, 0x{im.sp:X},'
                 f' 0x{im.dgroup:X},{NL}    funcs, {len(order)}, image, {len(im.img)}, relocs, {len(im.relocs)},'
-                f' blobs, blob_count, g_blob_seg, g_blob_virt, blob_slots }};{NL}')
+                f' blobs, sizeof blobs / sizeof blobs[0], g_blob_seg, g_blob_virt, sizeof g_blob_seg / sizeof g_blob_seg[0] }};{NL}')
     with open(os.path.join(out, 'files.cmake'), 'w') as f:       # not a glob: a builder may keep an older lift's files
         names_c = [os.path.basename(p) for p in files] + ['recomp_dispatch.c']
         f.write(''.join(f'list(APPEND lifted "${{CMAKE_CURRENT_LIST_DIR}}/{n}")\n' for n in names_c))

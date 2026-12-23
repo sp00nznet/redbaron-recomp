@@ -430,7 +430,7 @@ void dos_exit(int code)
     longjmp(g_exit_jmp, 1);
 }
 
-void host_quit(void) { g_quit = 1; fprintf(stderr, "[host] quit\n"); longjmp(g_exit_jmp, 1); }
+void host_quit(void) { g_quit = 1; longjmp(g_exit_jmp, 1); }
 
 /* ---- INT 21h ------------------------------------------------------------- */
 
