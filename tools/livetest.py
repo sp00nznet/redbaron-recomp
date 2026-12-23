@@ -44,7 +44,8 @@ def window_of(pid, desk):
 def key(h, name, down):
     vk, sc = KEYS[name]
     lp = 1 | sc << 16 | (0xC0000000 if not down else 0)
-    u32.PostMessageW(h, 0x0100 if down else 0x0101, vk, lp)
+    if not u32.PostMessageW(W.HWND(h), 0x0100 if down else 0x0101, vk, W.LPARAM(ctypes.c_int32(lp & 0xFFFFFFFF).value)):
+        print(f'key {name} not posted to window {h}: error {k32.GetLastError()}')
 
 
 def pixels(path):
@@ -63,7 +64,7 @@ def main():
     shots = [f'{a.out}/live{t}.bmp' for t in (30000, 33000, 36000)]
     for s in shots:
         if os.path.exists(s): os.remove(s)
-    cmd = [os.path.abspath(a.exe), '--mute', '--seconds', '42', '--watchdog', '80', '--save', tempfile.mkdtemp(),
+    cmd = [os.path.abspath(a.exe), '--mute', '--seconds', '42', '--watchdog', '80', '--save', tempfile.mkdtemp(dir=a.out),
            '--shot-at', ','.join(f'{t}:{s}' for t, s in zip((30000, 33000, 36000), shots))]
     log = open(f'{a.out}/live.log', 'w')
     import msvcrt
@@ -77,9 +78,13 @@ def main():
     h = None
     while h is None and time.time() - t0 < 20:
         time.sleep(0.2); h = window_of(pi.pid, desk)
+    if h is None:
+        k32.TerminateProcess(pi.hp, 1)
+        sys.exit('no window on the private desktop (run this from a logged-in session, not over ssh)')
     # past the title; Fly Single Mission; Historic Mission; Begin; no tape
     for t, k in [(5, 'ESC'), (9, 'DOWN'), (10, 'ENTER'), (14, 'ENTER'), (18, 'ENTER'), (25, 'DOWN'), (26, 'ENTER')]:
         while time.time() - t0 < t: time.sleep(0.05)
+        h = window_of(pi.pid, desk) or h                        # the presenter makes a new one if Direct3D fails
         key(h, k, True); time.sleep(0.12); key(h, k, False)
     for t, k in [(31, 'LEFT'), (34, 'SPACE')]:                  # held
         while time.time() - t0 < t: time.sleep(0.05)

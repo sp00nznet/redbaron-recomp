@@ -68,12 +68,18 @@ What the lift had to learn, beyond the Stunts recomp's:
 | Career | Started, assigned to a Jasta, first mission flown with wingmen |
 | Leaving a mission | Abort returns to the menu, restart restarts |
 | A mission won, lost or landed; the debriefing | Not reached yet |
-| Mission recorder | The CD's tapes load and play. Recording one: not tried |
+| Mission recorder | The CD's tapes load and play. A mission was recorded and saved as `TAPES\ABC.TAP`; playing that one back: not tried |
 | Mission builder | Opens on its map; editing and saving not tried |
 | Plane viewer, other options, quit | Working |
 | Sound | AdLib music, engine and guns through an emulated OPL2. Checked by level only, not by ear against the original |
 | Mouse | Menus answer clicks |
 | Joystick | Not connected: the port answers "no joystick" |
+
+Checked on 2026-12-23 on a clean Windows VM: `Setup.cmd` from a fresh clone and
+the CD's image to the shortcut (4 minutes, tools already there), then
+`tools/livetest.py` on what it built: 307 frames flown under real key
+messages in the real window, 19.7 a second, PASS. That test needs a logged-in
+session; over ssh it finds no window.
 
 ## Pace
 
