@@ -54,6 +54,14 @@ NL = chr(10)
 CHUNK = 30          # functions per generated .c file: MSVC is slow on huge TUs
 
 
+# Host calls around game routines (src/lifted.h): before, after.
+HOOKS = {
+    'ps_06420': ('ps_idle(cpu);', ''),          # the menus' input poll, all of them
+    'ps_0F9B7': ('ps_mission_done();', ''),     # the aerodrome
+    'ps_05D4A': ('ps_mission_done();', ''),     # the main menu
+}
+
+
 def _pcrecomp_home():
     """PCRECOMP_HOME, else a sibling checkout -- never one person's drive."""
     env = os.environ.get('PCRECOMP_HOME')
@@ -680,8 +688,9 @@ def lift(game):
                 lifter.jump_tables = {ip: [cs * 16 + a for a in arms]
                                       for ip, arms in tables[lin].items()}
                 lifter.push_calls = {ip: c for ip, c in PUSH_CALLS.get(cs, {}).items() if ip in bodies[lin]}
+                hook = HOOKS.get(names[lin])
                 try:
-                    body = lifter.lift_function(names[lin], insts,
+                    body = lifter.lift_function(names[lin] + ('_body' if hook else ''), insts,
                                                 cs * 16, entry_addr=lin - cs * 16)
                 except ValueError as e:
                     sys.exit(f'{names[lin]} (cs {cs:04X}): {e}; writers: ' + str([(hex(k), v) for k, v in SMC_WRITERS.items() if abs(k - int(str(e).split()[-1], 16)) < 6]))
@@ -693,6 +702,8 @@ def lift(game):
                         k = line.split('/*')[-1].strip(' */')
                         unhandled[k] = unhandled.get(k, 0) + 1
                 f.write(body + '\n\n')
+                if hook:            # ours around the original, which runs unchanged
+                    f.write(f'void {names[lin]}(CPU *cpu) {{ {hook[0]} {names[lin]}_body(cpu); {hook[1]} }}\n\n')
 
     # A far call lift16 could not resolve names a function that does not
     # exist (in practice: bytes decoded past a call that never returns).

@@ -46,6 +46,44 @@ static void rb_key(int sc, int down)
     kbd_scancode((uint8_t)((k & 0x7F) | (down ? 0 : 0x80)));
 }
 
+/* The pad on the game port: the left stick is the stick, the right one the
+ * rudder and (with the triggers) the throttle, which the game steps up and
+ * down while it is held. controller.ini's JOY1 and JOY2 are its two buttons. */
+static float pad_axis(float v)
+{
+    float m = v < 0 ? -v : v;
+    m = m < 0.15f ? 0 : m > 0.95f ? 1 : (m - 0.15f) / 0.80f;
+    return v < 0 ? -m : m;
+}
+
+static void rb_pad(const present_pad *p, unsigned buttons)
+{
+    float a[4] = { pad_axis(p->lx), pad_axis(p->ly), pad_axis(p->rx), pad_axis(p->ry) + p->lt - p->rt };
+    for (int i = 0; i < 4; i++) g_joy.axis[i] = (int)((a[i] < -1 ? -1 : a[i] > 1 ? 1 : a[i]) * 1000);
+    g_joy.buttons = buttons & 15;
+}
+
+static const char pad_defaults[] =
+    "; Red Baron's pad. The left stick flies, the right stick is the rudder\n"
+    "; (left, right) and the throttle (up, down); so are the triggers: right up,\n"
+    "; left down. JOY1 and JOY2 are the game's joystick buttons: fire, and hold\n"
+    "; for the rudder on the stick. Anything else is a key: ENTER, ESC, F1..F12, A..Z\n"
+    "a = JOY1\n"
+    "b = JOY2\n"
+    "x = U\n"
+    "y = F7\n"
+    "lb = F3\n"
+    "rb = F4\n"
+    "start = ESC\n"
+    "back = F10\n"
+    "left_stick = C\n"
+    "right_stick = F1\n"
+    "dpad_up = UPARROW\n"
+    "dpad_down = DOWNARROW\n"
+    "dpad_left = LEFTARROW\n"
+    "dpad_right = RIGHTARROW\n"
+    "stick_deadzone = 0.3\n";
+
 static void rb_mouse(int x, int y, int buttons) { mouse_abs((x + 0.5) / fw, (y + 0.5) / fh, buttons); }
 static void rb_mute(int on) { g_opt.mute = on; }
 
@@ -105,7 +143,8 @@ static void shots_due(uint64_t now)
 
 /* ---- scripted keys ----------------------------------------------------------- */
 
-typedef struct { uint64_t at; int16_t sc; uint8_t up; int16_t x, y; } KeyEv;   /* sc 0: a click at x,y */
+/* sc 0: a click at x,y; -1, -2: the stick, the rudder and throttle at x,y; -3: joystick button x */
+typedef struct { uint64_t at; int16_t sc; uint8_t up; int16_t x, y; } KeyEv;
 static KeyEv kev[2048];
 static int nkev, kev_i;
 
@@ -146,7 +185,18 @@ static void keys_parse(void)
             p += n; if (*p == ',') p++;
             continue;
         }
-        int sc = key_by_name(name);
+        if (sscanf(name, "STICK@%d;%d", &cx, &cy) == 2 || sscanf(name, "RUDDER@%d;%d", &cx, &cy) == 2) {   /* -1000..1000, stays there */
+            kev[nkev++] = (KeyEv){ at, name[0] == 'S' ? -1 : -2, 0, (int16_t)cx, (int16_t)cy };
+            p += n; if (*p == ',') p++;
+            continue;
+        }
+        if (sscanf(name, "JOY%d", &cx) == 1) {
+            kev[nkev++] = (KeyEv){ at, -3, 0, (int16_t)cx, 0 };
+            kev[nkev++] = (KeyEv){ at + (uint64_t)(hold * PIT_HZ / 1000.0), -3, 1, (int16_t)cx, 0 };
+            p += n; if (*p == ',') p++;
+            continue;
+        }
+        int sc = !strcmp(name, "CLOSE") ? -4 : key_by_name(name);        /* the window's close button */
         kev[nkev++] = (KeyEv){ at, (int16_t)sc, 0, 0, 0 };
         kev[nkev++] = (KeyEv){ at + (uint64_t)(hold * PIT_HZ / 1000.0), (int16_t)sc, 1, 0, 0 };
         p += n; if (*p == ',') p++;
@@ -161,6 +211,9 @@ static void keys_due(void)
     while (kev_i < nkev && kev[kev_i].at <= pit_now()) {
         int sc = kev[kev_i].sc;
         if (!sc) { mouse_abs((kev[kev_i].x + 0.5) / 320, (kev[kev_i].y + 0.5) / 200, kev[kev_i].up ? 0 : 1); kev_i++; continue; }
+        if (sc == -4) { g_quit = 2; kev_i++; continue; }
+        if (sc == -3) { unsigned b = 1u << ((kev[kev_i].x - 1) & 3); if (kev[kev_i].up) g_joy.buttons &= ~b; else g_joy.buttons |= b; kev_i++; continue; }
+        if (sc < 0) { int *a = &g_joy.axis[sc == -1 ? 0 : 2]; a[0] = kev[kev_i].x; a[1] = kev[kev_i].y; kev_i++; continue; }
         if (sc & 0x100) kbd_scancode(0xE0);
         kbd_scancode((uint8_t)((sc & 0x7F) | (kev[kev_i].up ? 0x80 : 0)));
         kev_i++;
@@ -213,21 +266,49 @@ void host_audio(const int16_t *s, int frames)
 
 /* ---- once per poll ----------------------------------------------------------- */
 
+/* The CD's own settings say JOYSTICK OFF. On the first run, before the player
+ * has settings of their own, start with it on (byte 2 of CONTROL.PRF); the
+ * game's Preferences turn it off again. */
+static void joystick_pref(void)
+{
+    char from[512], to[512]; uint8_t b[256];
+    snprintf(from, sizeof from, "%s/CONTROL.PRF", g_opt.datadir);
+    snprintf(to, sizeof to, "%s/CONTROL.PRF", g_opt.savedir);
+    FILE *f = fopen(to, "rb");
+    if (f) { fclose(f); return; }
+    if (!(f = fopen(from, "rb"))) return;
+    size_t n = fread(b, 1, sizeof b, f); fclose(f);
+    if (n < 6 || !(f = fopen(to, "wb"))) return;
+    b[2] = 1;
+    fwrite(b, 1, n, f); fclose(f);
+}
+
 void host_init(void)
 {
     InitializeCriticalSection(&lock);
     keys_parse();
+    /* In a window the joystick is always there, in the middle while no pad is
+     * connected (the game then takes the arrow keys): it looks once, at start-up. */
+    g_joy.on = !g_opt.headless || (g_opt.keys && (strstr(g_opt.keys, "STICK@") || strstr(g_opt.keys, "RUDDER@") || strstr(g_opt.keys, "JOY")))
+        || getenv("RB_PILOT");
+    if (g_joy.on) joystick_pref();
     if (g_opt.wav && (wav_out = fopen(g_opt.wav, "wb")) != NULL) wav_header(wav_out, 0);
     if (!g_opt.headless) { g_opt.mute |= g_present.muted; wave_open(); }
 }
+
+/* the window's thread, before it opens */
+void host_pad(void) { present_pad_joystick = rb_pad; present_pad_keys(pad_defaults); }
 
 void host_frame(void)
 {
     static uint64_t last;
     keys_due();
+    pilot_idle();
     uint64_t now = pit_now();
     shots_due(now);
-    if (g_quit || (g_opt.seconds > 0 && now >= (uint64_t)(g_opt.seconds * PIT_HZ))) host_quit();
+    static uint64_t closing;
+    if (g_quit == 2 && !closing) closing = now;
+    if ((g_quit && !(g_quit == 2 && g_unsaved && !strcmp(g_prog->id, "ps") && now - closing < 60 * PIT_HZ)) || (g_opt.seconds > 0 && now >= (uint64_t)(g_opt.seconds * PIT_HZ))) host_quit();
     if (g_opt.headless || now - last < (uint64_t)(PIT_HZ / 70)) return;
     last = now;
     vga_compose(frame, &fw, &fh);

@@ -35,6 +35,7 @@ void recomp_trace_dump(const char *why);
 #endif
 
 CPU g_cpu;
+Joystick g_joy;
 int g_recomp_tick_budget = 1;
 
 /* ---- host clock ------------------------------------------------------------ */
@@ -97,6 +98,28 @@ void kbd_scancode(uint8_t sc)
     if (n != kq_head) { kq[kq_tail] = sc; kq_tail = n; }
 }
 
+/* ---- game port ---------------------------------------------------------- */
+
+/* The programs time each axis by counting reads of 201h until its bit falls,
+ * and scale by the count they found at start-up, a byte: so an axis is a
+ * number of reads, 110 in the middle and 1..219 end to end. */
+static int joy_count[4], joy_reads = 400;
+
+static void joy_strobe(void)
+{
+    for (int i = 0; i < 4; i++) joy_count[i] = 110 + g_joy.axis[i] * 109 / 1000;
+    joy_reads = 0;
+}
+
+static uint8_t joy_read(void)
+{
+    if (!g_joy.on) return 0xFF;                /* no joystick: the axis bits never fall */
+    uint8_t v = (uint8_t)(~g_joy.buttons << 4);
+    for (int i = 0; i < 4; i++) v |= (joy_reads < joy_count[i]) << i;
+    if (joy_reads < 400) joy_reads++;
+    return v;
+}
+
 /* ---- ports ------------------------------------------------------------- */
 
 int machine_port_in(uint16_t port, uint8_t *v)
@@ -123,7 +146,7 @@ int machine_port_in(uint16_t port, uint8_t *v)
         return 1;
     }
     case 0x64: *v = (uint8_t)(0x14 | (kq_head != kq_tail ? 1 : 0)); return 1;
-    case 0x201: *v = 0xFF; return 1;           /* no joystick: the axis bits never fall */
+    case 0x201: *v = joy_read(); return 1;
     }
     return 0;
 }
@@ -160,7 +183,7 @@ int machine_port_out(uint16_t port, uint8_t v)
         port61 = v;
         audio_speaker((v & 3) == 3, (uint16_t)pit_div[2]);
         return 1;
-    case 0x201: return 1;
+    case 0x201: joy_strobe(); return 1;
     }
     return 0;
 }
@@ -374,7 +397,11 @@ static int busy;
 
 uint64_t emu_us(void)
 {
-    return g_opt.headless && !g_opt.realtime ? virt_us : host_us() - t_start;
+    if (g_opt.headless && !g_opt.realtime) return virt_us;
+    static uint64_t closed, ahead;             /* the window is closed: see ps_idle */
+    uint64_t t = host_us() - t_start;
+    if (g_quit == 2) { if (!closed) closed = t; ahead = 7 * (t - closed); }
+    return t + ahead;
 }
 
 static uint64_t pace_frames, pace_us, pace_ticks;
@@ -459,6 +486,7 @@ static void rb_pace(CPU *cpu)
     if (g_rb_paced) {
         /* what came of it, for machine_report: flying time stepped against time passed */
         uint64_t now = emu_us();
+        pilot_frame();
         if (last && now - last < 250000) { pace_frames++; pace_us += now - last; pace_ticks += (0x1FF - left) & ~3u; }
     } else if (frame != last_frame) {
         /* The tape player steps each frame by the ticks it was recorded with

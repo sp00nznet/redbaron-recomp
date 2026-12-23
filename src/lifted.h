@@ -40,6 +40,10 @@ uint16_t port_in16(CPU *cpu, uint16_t port);
 void     port_out8(CPU *cpu, uint16_t port, uint8_t v);
 void     port_out16(CPU *cpu, uint16_t port, uint16_t v);
 
+/* ---- hooks tools/lift.py wraps around game routines (HOOKS there) ---- */
+void ps_idle(CPU *cpu);
+void ps_mission_done(void);
+
 /* ---- indirect control flow ---- */
 void recomp_dispatch(CPU *cpu, uint16_t seg, uint16_t off);   /* jmp: no frame */
 void dispatch_near(CPU *cpu, uint16_t cs, uint16_t off);      /* call: 2-byte frame pushed */

@@ -163,6 +163,7 @@ static FILE *open_game(const char *dosname, int mode /*0 r,1 w,2 rw*/, int creat
     const char *b = base_name(dosname);
     join(sp, sizeof sp, g_opt.savedir, b);
     join(dp, sizeof dp, g_opt.datadir, b);
+    if (create && !_stricmp(b, "ROSTER.DAT")) g_unsaved = 0;
     if (create) return fopen(sp, "w+b");
     if (mode == 0) {
         FILE *f = fopen(sp, "rb");
@@ -431,6 +432,36 @@ void dos_exit(int code)
 }
 
 void host_quit(void) { g_quit = 1; longjmp(g_exit_jmp, 1); }
+
+/* PS.EXE writes the career roster only when a flight starts and at its own
+ * Quit, and it counts a mission into the career only after the debriefing and
+ * the medals, so closing the window soon after a mission would lose it. When
+ * the window closes, the career's screens are answered with Enter until the
+ * mission has counted, on a clock eight times as fast (emu_us), and the roster
+ * is saved as Quit saves it (ps_05987: roster and settings). The last roster
+ * stays as ROSTER.BAK. A mission still being flown is not kept. */
+int g_unsaved;                          /* 1 flown, 2 counted into the career, 0 on disk */
+void ps_mission_done(void) { if (g_unsaved) g_unsaved = 2; }
+void ps_idle(CPU *cpu)
+{
+    static uint64_t last;
+    if (g_quit != 2) return;
+    if (g_unsaved == 1) {
+        static int down;
+        if (emu_us() - last > 200000) { last = emu_us(); down ^= 1; kbd_scancode(down ? 0x1C : 0x9C); }
+        return;
+    }
+    if (g_unsaved) {
+        char from[512], to[512];
+        join(from, sizeof from, g_opt.savedir, "ROSTER.DAT");
+        join(to, sizeof to, g_opt.savedir, "ROSTER.BAK");
+        copy_file(from, to);
+        push16(cpu, cpu->cs); push16(cpu, 0xFFFF);
+        dispatch_far(cpu, 0x053F + LOAD_SEG, 0x0597);
+        fprintf(stderr, "[host] career saved\n");
+    }
+    host_quit();
+}
 
 /* ---- INT 21h ------------------------------------------------------------- */
 

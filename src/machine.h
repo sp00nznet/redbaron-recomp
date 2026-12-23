@@ -46,7 +46,8 @@ void dos_exit(int code);              /* the program is over: longjmps back to m
 extern int g_rb_paced;                /* the last page flip closed a flying frame of RB.EXE */
 void guest_wait(CPU *cpu);            /* one poll of a wait */
 void host_quit(void);                 /* the player closed the window, or --seconds is up */
-extern int g_quit;
+extern int g_quit;                    /* 1 stop now; 2 the window closed */
+extern int g_unsaved;                 /* dos.c: a mission not in the roster yet */
 uint16_t bios_stub_seg(void);
 int  bios_builtin(CPU *cpu, unsigned num);   /* the BIOS/DOS behind an unhooked vector */
 void bios_key_push(uint8_t scan, uint8_t ascii);
@@ -57,6 +58,12 @@ void machine_new_program(void);
 void kbd_scancode(uint8_t sc);        /* from the host: one byte of a make/break */
 void mouse_host(int dx, int dy, int buttons);
 void mouse_abs(double fx, double fy, int buttons);   /* pointer position in the picture, 0..1 */
+typedef struct {
+    int on;                           /* 0: nothing plugged in */
+    int axis[4];                      /* stick x, y; rudder, throttle: -1000..1000, y down */
+    unsigned buttons;                 /* bits 0-3 */
+} Joystick;
+extern Joystick g_joy;                /* the game port, set by the host */
 int  machine_port_in(uint16_t port, uint8_t *v);
 int  machine_port_out(uint16_t port, uint8_t v);
 void call_vector(CPU *cpu, unsigned vec);    /* run whatever is in the IVT, as INT would */
@@ -93,4 +100,7 @@ void host_init(void);
 void host_frame(void);                /* present + pump, at most once per refresh */
 void host_audio(const int16_t *stereo, int frames);
 void host_shutdown(void);
+void host_pad(void);
+void pilot_idle(void);
+void pilot_frame(void);               /* pilot.c */
 #define AUDIO_RATE 49716              /* the OPL2's own rate: 3.579545 MHz / 72 */

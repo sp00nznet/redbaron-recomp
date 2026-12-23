@@ -92,6 +92,7 @@ static void run_programs(void)
             g_exit_code = 0;
         }
         p = g_prog;
+        if (!strcmp(p->id, "rb") && g_exit_code == 1) g_unsaved = 1;
         fprintf(stderr, "[gcd] %s %s %d at %.1f s\n", p->exe, g_quit ? "stopped, last exit" : "exit", g_exit_code, emu_us() / 1e6);
         if (vga_mode() == 3) text_screen();
         p = !g_quit && g_exit_code >= 1 && g_exit_code <= 3 ? programs[g_exit_code - 1] : NULL;
@@ -197,9 +198,10 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     if (!g_opt.headless) {              /* the window on this thread, the game on its own */
         HANDLE t = (HANDLE)_beginthreadex(NULL, 64 << 20, game_thread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+        host_pad();
         present_run();
         g_quit = 2;                     /* recomp_tick sees it */
-        if (WaitForSingleObject(t, 3000) != WAIT_OBJECT_0) fprintf(stderr, "[host] the game did not stop\n");
+        if (WaitForSingleObject(t, 8000) != WAIT_OBJECT_0) fprintf(stderr, "[host] the game did not stop\n");
     } else
 #endif
         run_programs();

@@ -39,7 +39,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/work/mb/gen/files.cmake")
     foreach(id ps rb mb)
         include(work/${id}/gen/files.cmake)
     endforeach()
-    add_executable(redbaron src/main.c src/machine.c src/dos.c src/vga.c src/audio.c src/x87.c src/host.c src/opl.cpp
+    add_executable(redbaron src/main.c src/machine.c src/dos.c src/vga.c src/audio.c src/x87.c src/host.c src/pilot.c src/opl.cpp
                    ${lifted})
     target_include_directories(redbaron PRIVATE src "${PCRECOMP_HOME}/runtime")
     target_link_libraries(redbaron PRIVATE ymfm winmm)
