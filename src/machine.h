@@ -56,7 +56,6 @@ void machine_new_program(void);
 void kbd_scancode(uint8_t sc);        /* from the host: one byte of a make/break */
 void mouse_host(int dx, int dy, int buttons);
 void mouse_abs(double fx, double fy, int buttons);   /* pointer position in the picture, 0..1 */
-void mouse_set(int x, int y, int buttons);          /* scripted: game coordinates */
 int  machine_port_in(uint16_t port, uint8_t *v);
 int  machine_port_out(uint16_t port, uint8_t v);
 void call_vector(CPU *cpu, unsigned vec);    /* run whatever is in the IVT, as INT would */

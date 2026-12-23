@@ -411,7 +411,9 @@ void dos_boot(CPU *cpu, const Program *p)
     /* GCD.COM's note to its programs: 0:0510 says it started them (they stop
      * with "run Red Baron by typing 'BARONCD'" without it), 0:0512 the free
      * paragraphs it found. */
-    m[0x510] = 0x9A; m[0x511] = 0x02;
+    static int stub_ran;                /* once: RB.EXE leaves 3E7h there and RBMB.EXE 457h, which
+                                         * send PS.EXE to the debriefing or the menu, not the title */
+    if (!stub_ran++) { m[0x510] = 0x9A; m[0x511] = 0x02; }
     m[0x512] = (uint8_t)(MEM_TOP - PSP_SEG); m[0x513] = (uint8_t)((MEM_TOP - PSP_SEG) >> 8);
 
     cpu->cs = (uint16_t)(LOAD_SEG + p->entry_cs); cpu->ip = p->entry_ip;
@@ -782,7 +784,6 @@ void mouse_abs(double fx, double fy, int buttons)
 }
 
 /* Scripted input (--keys "ms:CLICK@x;y"): game coordinates. */
-void mouse_set(int x, int y, int buttons) { mx = x; my = y; mouse_clamp(); mouse_buttons(buttons); }
 
 void mouse_int33(CPU *c)
 {

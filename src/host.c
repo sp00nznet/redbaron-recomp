@@ -160,7 +160,7 @@ static void keys_due(void)
 {
     while (kev_i < nkev && kev[kev_i].at <= pit_now()) {
         int sc = kev[kev_i].sc;
-        if (!sc) { mouse_set(kev[kev_i].x, kev[kev_i].y, kev[kev_i].up ? 0 : 1); kev_i++; continue; }
+        if (!sc) { mouse_abs((kev[kev_i].x + 0.5) / 320, (kev[kev_i].y + 0.5) / 200, kev[kev_i].up ? 0 : 1); kev_i++; continue; }
         if (sc & 0x100) kbd_scancode(0xE0);
         kbd_scancode((uint8_t)((sc & 0x7F) | (kev[kev_i].up ? 0x80 : 0)));
         kev_i++;
