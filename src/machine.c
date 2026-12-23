@@ -15,6 +15,9 @@
  * See docs/architecture.md, "Time".
  */
 #include "machine.h"
+#ifdef RECOMP_TRACE
+void recomp_trace_dump(const char *why);
+#endif
 #ifdef _WIN32
 #include <direct.h>
 #else
@@ -71,10 +74,15 @@ static int      pit_latched[3];
 static uint64_t next_t0;
 static int      t0_pending;
 
+/* An ISA port read takes about a microsecond, a little over one PIT tick, on
+ * any CPU, and between two interrupt polls nothing else moves the clock. RB.EXE
+ * divides by how far the counter got over 1000 reads of the joystick port. */
+static uint32_t io_ticks;
+
 static uint16_t pit_count(int ch)
 {
     uint64_t period = pit_div[ch];
-    return (uint16_t)(period - (emu_now % period));
+    return (uint16_t)(period - ((emu_now + io_ticks) % period));
 }
 
 /* ---- keyboard controller ---------------------------------------------------- */
@@ -163,6 +171,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 {
     uint8_t v = 0xFF;
     (void)cpu;
+    io_ticks++;
     if (vga_port_in(port, &v) || audio_port_in(port, &v) || machine_port_in(port, &v)) return v;
     if (port < 0x400 && !warned_ports[port]++) trace("[port] in %03X\n", port);
     return 0xFF;
@@ -392,7 +401,11 @@ void recomp_tick(CPU *cpu)
         else break;                            /* masked or cli: wait, one pending at most */
     }
     if (t0_pending && irq_ok(cpu, 0)) { t0_pending = 0; irq(cpu, 0); }
-    if (target > emu_now) { audio_advance(target); emu_now = target; }
+    if (target > emu_now) {
+        audio_advance(target);
+        io_ticks -= io_ticks < target - emu_now ? io_ticks : (uint32_t)(target - emu_now);
+        emu_now = target;
+    }
 
     while (kq_head != kq_tail && irq_ok(cpu, 1)) {
         port60 = kq[kq_head];
@@ -423,6 +436,9 @@ void machine_new_program(void)
 void recomp_div0(const char *what)
 {
     fprintf(stderr, "[cpu] divide by zero (%s)\n", what);
+#ifdef RECOMP_TRACE
+    recomp_trace_dump("div0");
+#endif
     { void host_backtrace(void); host_backtrace(); }
     call_vector(&g_cpu, 0);
 }
@@ -445,6 +461,7 @@ static unsigned ring_n;
 /* RB_CALLS=from-to (ms of game time): each lifted function entered in
  * that window, once, in order of first entry -- diff two runs to find the
  * code a key press reaches */
+void host_backtrace(void);
 void recomp_enter(const char *fn)
 {
     ring[ring_n++ & 63] = fn;
@@ -455,6 +472,9 @@ void recomp_enter(const char *fn)
     static int count;                /* RB_COUNT=1: count entries instead, printed at exit */
     if (!init) { init = 1; const char *e = getenv("RB_CALLS"); if (!e || sscanf(e, "%u-%u", &from, &to) != 2) to = 0;
                  count = getenv("RB_COUNT") != NULL; }
+    static const char *trap; static int trap_n;         /* RB_TRAP=<fn>: who called it */
+    if (!trap) trap = getenv("RB_TRAP") ? getenv("RB_TRAP") : "";
+    if (*trap && trap_n < 40 && !strcmp(trap, fn)) { trap_n++; host_backtrace(); }
     if (!to) return;
     uint64_t ms = emu_us() / 1000;
     if (ms < from || ms >= to) return;
@@ -480,7 +500,7 @@ void count_call(const char *fn)
 void recomp_trace_dump(const char *why)
 {
     fprintf(stderr, "  [%s] last functions:", why);
-    for (unsigned i = ring_n > 12 ? ring_n - 12 : 0; i < ring_n; i++) fprintf(stderr, " %s", ring[i & 63]);
+    for (unsigned i = ring_n > 40 ? ring_n - 40 : 0; i < ring_n; i++) fprintf(stderr, " %s", ring[i & 63]);
     fprintf(stderr, "\n");
 }
 #endif
@@ -492,8 +512,12 @@ void host_backtrace(void)
 #if defined(RB_DEBUG) && defined(_WIN32)
     static int init;
     HANDLE p = GetCurrentProcess();
-    if (!init) { init = 1; SymInitialize(p, NULL, TRUE); }
-    void *fr[16]; USHORT n = CaptureStackBackTrace(1, 16, fr, NULL);
+    if (!init) {
+        static char dir[MAX_PATH]; init = 1;
+        GetModuleFileNameA(NULL, dir, sizeof dir); *strrchr(dir, '\\') = 0;     /* the PDB sits by the exe */
+        SymInitialize(p, dir, TRUE);
+    }
+    void *fr[40]; USHORT n = CaptureStackBackTrace(1, 40, fr, NULL);
     char buf[sizeof(SYMBOL_INFO) + 128]; SYMBOL_INFO *si = (SYMBOL_INFO *)buf;
     si->SizeOfStruct = sizeof(SYMBOL_INFO); si->MaxNameLen = 127;
     fprintf(stderr, "   ");

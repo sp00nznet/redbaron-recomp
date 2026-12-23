@@ -121,6 +121,30 @@ class Image:
             return None
 
 
+def unrolled_arms(code, fn, ins):
+    """`jmp reg` into the tail of an unrolled run: the register is the run's end
+    (`add cx, end` after a neg, or `mov dx, end / sub dx, ax`) less n steps. The
+    step is the run's own period, read off the bytes before its end."""
+    ip, r = ins.address & 0xFFFF, repr(ins.op1)
+    for a in sorted((a for a in fn if ip - 20 <= a < ip), reverse=True):
+        j = fn[a]
+        if repr(j.op1) != r or j.op2 is None:
+            continue
+        if j.op2.type != OpType.IMM16:
+            if j.mnemonic == 'sub':
+                continue
+            return None
+        end = j.op2.disp & 0xFFFF
+        for step in range(2, 17):
+            n = 0
+            while end - step * (n + 1) > 0 and code[end - step * (n + 1):end - step * n] == code[end - step:end]:
+                n += 1
+            if n >= 4:
+                return [end - step * k for k in range(n + 1)]
+        return None
+    return None
+
+
 def jump_table(img, fn, ins):
     """Arms of a Borland switch, `jmp word cs:[bx+disp]`, as IPs.
 
@@ -248,6 +272,8 @@ def discover(im, extra):
                     add(o.far_seg, o.disp)
                 else:
                     arms = jump_table(im.code(cs), fn, ins)
+                    if not arms and o.type == OpType.REG16:
+                        arms = unrolled_arms(im.code(cs)[cs * 16:cs * 16 + 0x10000], fn, ins)
                     if cs in im.blobs and o.type == OpType.REG16:
                         # `add ax, base / ... / jmp ax` into unrolled code: the VGA
                         # driver's sprites enter a run of three `add bx, si` at 0-3
@@ -446,6 +472,12 @@ def code_pointers(im, entries, bodies, codesegs, tables=False):
     # only up to the furthest entry the runs have seen (plus a little)
     spans += [(cs, cs * 16, cs * 16 + min(len(b.data), max(b.entries) + 0x400) - 1, b.image())
               for cs, b in im.blobs.items() if cs in codesegs]
+    # A Borland prologue right behind another routine's return is a routine, even
+    # when only a table in DGROUP names it (`call [bx+table]`, near).
+    for cs, lo, hi, img in spans:
+        for m in re.finditer(rb'(?<=[\x5D\x5E\x5F\xC9][\xC3\xCB])\x55\x8B\xEC', bytes(img[lo:hi])):
+            if lo + m.start() not in covered:
+                out.add((cs, m.start()))
     found = []
     for cs, lo, hi, img in spans:
         p = lo
