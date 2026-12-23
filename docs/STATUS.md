@@ -76,6 +76,7 @@ What the lift had to learn, beyond the Stunts recomp's:
 | Career | Started, assigned to a Jasta, first mission flown with wingmen |
 | Leaving a mission | Abort returns to the menu, restart restarts |
 | Ending a mission | Crashed, shot down, killed by flak or returned to base: "Your mission is over", the picture, the debriefing, back to the main menu or the aerodrome. Victories: Richthofen shot down counts 1 in the debriefing; three in a career mission count 3, with an Iron Cross |
+| Mission score | The game's own (`rb_0F568`): mission points, kills and losses, times the Realism Panel's "Overall difficulty" in percent. With every switch off that is 0, and so is the score: three victories score 0 there and 77 at Novice (40); Richthofen scores 12 at the 4 the CD's settings give |
 | The career's record | Moves on after a mission (1st, 2nd mission; Oct. to Nov. 1916) and is there after a restart. The game writes `ROSTER.DAT` when the next flight starts and at Quit; closing the window after a mission does it too (below). Closing it in the air loses that mission |
 | Outside views | The black strip below them is the game's: its view table in `RB.EXE` ends the picture at line 140 (F7 to F9) or 160 (F5, F6), and `rb_1AF93` fills lines 141 to 199 with colour 208, black in `BARON.PAL`; messages go there. The same at every detail setting |
 | Mission recorder | The CD's tapes load and play. A mission was recorded and saved, listed and played back with its kill |
