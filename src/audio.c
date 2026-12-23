@@ -219,7 +219,6 @@ void audio_advance(uint64_t pit_ticks)
         for (int i = 0; i < n; i++) {
             int s = opl_sample() + sb_sample();
             if (spk_on) { spk_phase += spk_step; if (spk_phase >= 1) spk_phase -= 1; s += spk_phase < 0.5 ? 3000 : -3000; }
-            if (g_opt.mute) s = 0;
             if (s > 32767) s = 32767; if (s < -32768) s = -32768;
             buf[i * 2] = buf[i * 2 + 1] = (int16_t)s;
         }

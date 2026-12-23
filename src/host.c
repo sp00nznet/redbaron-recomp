@@ -207,7 +207,8 @@ static void wave_push(const int16_t *s, int frames)
 void host_audio(const int16_t *s, int frames)
 {
     if (wav_out) { fwrite(s, 4, frames, wav_out); wav_samples += frames; }
-    if (wout) wave_push(s, frames);
+    static const int16_t quiet[2048 * 2];                 /* audio.c renders at most 2048 at a time */
+    if (wout) wave_push(g_opt.mute ? quiet : s, frames);  /* a --wav still gets the sound */
 }
 
 /* ---- once per poll ----------------------------------------------------------- */
