@@ -184,6 +184,9 @@ def jump_table(img, fn, ins):
             for k in range(bound)]
 
 
+PUSH_CALLS = {}                                      # cs -> {ip of the retf: lift16's push_calls entry}
+
+
 def discover(im, extra):
     """{linear entry: cs}, {linear entry: {ip: Instruction}}, {entry: {jmp ip: arms}}"""
     entries = {}
@@ -263,6 +266,13 @@ def discover(im, extra):
             if m == 'jmp far' and o is not None and o.type == OpType.FAR:
                 add(o.far_seg, o.disp)                # an overlay stub entry, among others
                 continue
+            if m == 'retf' and o is None:             # push cs / mov cx, K / push cx / push seg:off
+                # / retf: a far call through a variable, returning to K
+                b = im.code(cs)[cs * 16 + ip - 7:cs * 16 + ip] if ip >= 7 else b''
+                if b[:2] == b'\x0E\xB9' and b[4:] == b'\x51\x50\x52':
+                    label = b[2] | b[3] << 8
+                    PUSH_CALLS.setdefault(cs, {})[ip] = (label, ip - 3, 0)
+                    todo.append(label)
             if m in TERMINATORS or m == 'jmp far':
                 continue
             if m == 'jmp':
@@ -564,6 +574,7 @@ def drivers():
 
 
 def lift(game):
+    PUSH_CALLS.clear()
     exe = GAMES[game]
     src = os.path.join(ROOT, 'game', exe)
     if not os.path.exists(src):
@@ -659,6 +670,7 @@ def lift(game):
                 lift16._CODE_SEG = f'{cs:04X}'
                 lifter.jump_tables = {ip: [cs * 16 + a for a in arms]
                                       for ip, arms in tables[lin].items()}
+                lifter.push_calls = {ip: c for ip, c in PUSH_CALLS.get(cs, {}).items() if ip in bodies[lin]}
                 try:
                     body = lifter.lift_function(names[lin], insts,
                                                 cs * 16, entry_addr=lin - cs * 16)
