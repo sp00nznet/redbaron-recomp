@@ -9,6 +9,9 @@
   recorder run.
 - Missions end: crash, death or return to base, the debriefing, and the career's
   next mission.
+- Fixed: AdLib notes that the driver ended and began again in one timer interrupt
+  reached the emulated chip as one held note, which died away. From the title to the
+  end of a flight, 19 of 102 were lost; now none are.
 - Fixed: a false band across the ground in steep dives, and a "SHELL system error"
   on starting a Balloon Defense mission.
 - The flying loop keeps the game's own tempo on any machine, and tapes play at
