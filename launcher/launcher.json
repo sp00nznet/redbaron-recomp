@@ -3,7 +3,7 @@
   "repo": "sp00nznet/redbaron-recomp",
   "accent": "#c0392b",
   "note": {
-    "default": "The build takes about 5 minutes and 1 GB. Python, CMake, Git and the Visual Studio Build Tools (about 2 GB) are installed if they are missing. Choose your Red Baron CD (Dynamix, DOS, the disc that also has A-10 Tank Killer), its REDBARON folder, or a folder holding its .iso. A hard disk copy with the Expansion Disk on it has older programs and is refused."
+    "default": "The build takes 5 to 10 minutes and 1 GB. Python, CMake, Git and the Visual Studio Build Tools (about 2 GB) are installed if they are missing. Choose your Red Baron CD (Dynamix, DOS, the disc that also has A-10 Tank Killer), its REDBARON folder, or a folder holding its .iso. A hard disk copy with the Expansion Disk on it has older programs and is refused."
   },
   "game": {
     "name": "Red Baron (DOS CD)",

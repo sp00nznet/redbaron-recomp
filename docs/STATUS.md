@@ -92,6 +92,10 @@ the CD's image to the shortcut (4 minutes, tools already there), then
 messages in the real window, 19.7 a second, PASS (and again after the fixes to divides and segments). That test needs a logged-in
 session; over ssh it finds no window.
 
+Checked again on 2026-12-25 the same way, with the pcrecomp `main` of that day (c5ef977)
+and a folder holding the CD's image: 8 minutes on a busy machine; the self-test, the README's two
+scripted flights, `tools/hdcheck.py` and `tools/livetest.py` all passed.
+
 ## Pace
 
 The flying loop of `RB.EXE` (`rb_26CA5`) times each frame with a 236.7 Hz tick
