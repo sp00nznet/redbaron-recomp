@@ -191,7 +191,10 @@ int main(int argc, char **argv)
         }
         else if (!present_arg(argc, argv, &i)) { fprintf(stderr, "unknown option %s (see the top of src/main.c)\n", a); return 2; }
     }
-    if (classic) { g_hd = g_smooth = 0; g_present.scale = PRESENT_SHARP; g_present.look = 0; }
+    if (classic) {
+        g_hd = g_smooth = 0; g_present.scale = PRESENT_SHARP; g_present.look = 0;
+        present_title.section = "classic";     /* what is changed here is saved there: the player's settings stay */
+    }
     if (g_size_w < 320 || g_size_h < 200 || g_size_w > 3840 || g_size_h > 2880) { fprintf(stderr, "--size: 320x200 to 3840x2880\n"); return 2; }
     g_opt.args = tail;
     mkdirs(g_opt.savedir, "TAPES"); mkdirs(g_opt.savedir, "CUSTOM");

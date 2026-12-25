@@ -113,8 +113,8 @@ static void rb_menu(void *m)
 
 static void rb_command(int id)
 {
-    if (id == 1) present_ini_set_int("display", "hd", g_hd = !g_hd);
-    if (id == 2) present_ini_set_int("display", "smooth", g_smooth = !g_smooth);
+    if (id == 1) present_ini_set_int(present_title.section, "hd", g_hd = !g_hd);
+    if (id == 2) present_ini_set_int(present_title.section, "smooth", g_smooth = !g_smooth);
 }
 
 present_hooks present_title = {
