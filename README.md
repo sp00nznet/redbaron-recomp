@@ -50,7 +50,8 @@ cmake --build build --config Release -- -m
 build\Release\redbaron.exe
 ```
 
-Lifted code goes to `work\` and is never committed. Rosters, tapes and settings
+This needs a pcrecomp `main` of 23 December 2026 or later; Setup says so if yours
+is older. Lifted code goes to `work\` and is never committed. Rosters, tapes and settings
 the game writes go to `saves\`; `game\` is only read.
 
 **Playing.** The mouse, or the arrow keys and Enter, work the menus. In the air
@@ -105,8 +106,10 @@ about 10 frames a second, which the game's variable step allows for.
 
 ## Status
 
-**Early alpha: it flies.** Title, menus, single missions, careers, the mission
-recorder and the mission builder run from the lifted code.
+**Playable, by script.** Title, menus, single missions, careers, the mission
+recorder and the mission builder run from the lifted code. All of it was tested
+by script on our test machines: nobody has played it through by hand, listened to
+it, or tried it with a real joystick or pad yet. There is no Linux or macOS build.
 
 | Area | State |
 |---|---|
@@ -117,8 +120,8 @@ recorder and the mission builder run from the lifted code.
 | Career | Missions fly one after another; victories and medals reach the pilot's record and are there after a restart |
 | Ending a mission | Victory, crash, death or return to base, through to the debriefing |
 | Mission recorder and builder | A mission recorded, saved and played back; one built, saved and flown |
-| Sound | AdLib (OPL2 via ymfm, BSD-3-Clause) |
-| Joystick, pad | Working, with the game's own calibration |
+| Sound | AdLib (OPL2 via ymfm, BSD-3-Clause); measured, not listened to. No MT-32, no Sound Blaster speech |
+| Joystick, pad | Working with scripted input, with the game's own calibration |
 
 The details, and each wall and its fix: [docs/STATUS.md](docs/STATUS.md).
 
@@ -159,6 +162,11 @@ All from the recompiled game's own frames.
 
 - [ymfm](https://github.com/aaronsgiles/ymfm) by Aaron Giles (BSD-3-Clause)
   for the OPL2.
+
+## Contributors
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for who did what, and
+[CONTRIBUTING.md](CONTRIBUTING.md) before you send something.
 
 ## License
 

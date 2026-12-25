@@ -23,5 +23,7 @@
   between the game's frames. `--classic` turns both off.
 - Seen working: victories and their medal in the career's record, a tape recorded and
   played back, a mission built, saved and flown.
-- `Setup.cmd`: from your CD (or its image) to a shortcut.
+- `Setup.cmd`: from your CD (or its image) to a shortcut. It takes a folder holding
+  the `.iso` too, and says so when the pcrecomp beside it is too old.
+- The launcher's files, and the installer workflow.
 - What F11, F12 and the settings menu change in `--classic` is no longer saved over your own settings.

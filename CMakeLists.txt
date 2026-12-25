@@ -1,7 +1,7 @@
 # Red Baron (Dynamix, DOS, 1990), statically recompiled.
 #
 # Run `py tools/unpack.py <your CD>` and `py tools/lift.py` first; the lifted C
-# goes to work/<program>/gen and is never committed. Needs pcrecomp main (#292
+# goes to work/<program>/gen and is never committed. Needs pcrecomp main (#311
 # or later).
 #
 #   cmake -B build -A Win32 -DPCRECOMP_HOME=../pcrecomp

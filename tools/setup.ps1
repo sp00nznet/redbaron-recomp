@@ -9,8 +9,8 @@
 # Everything it does goes to setup.log. Nothing of the game is downloaded: it
 # comes from your copy.
 #
-#   -Game <path>        skip the question: the CD's .iso, its drive, or a copy of
-#                       its REDBARON folder (-GameDir works too)
+#   -Game <path>        skip the question: the CD's .iso or a folder holding it, its
+#                       drive, or a copy of its REDBARON folder (-GameDir works too)
 #   -Yes                answer yes to every install question
 #
 # The toolkit is ..\pcrecomp, branch main (PCRECOMP_HOME overrides it). Under recomp-launcher
@@ -116,6 +116,10 @@ if (-not (Test-Path (Join-Path $Toolkit 'tools\lift\lift16.py'))) {
   if (-not (Ask "  Download pcrecomp now (git, about 20 MB)?")) { Fail "pcrecomp is required at $Toolkit." }
   Run "Cloning pcrecomp" @('git', 'clone', '--depth', '1', '-b', 'main', 'https://github.com/sp00nznet/pcrecomp', $Toolkit)
 }
+# The newest thing this game needs from it (#311).
+if (-not (Select-String -Quiet -SimpleMatch 'present_pad_joystick' (Join-Path $Toolkit 'runtime\present\*.h'))) {
+  Fail "your pcrecomp at $Toolkit is too old. Update it (git -C `"$Toolkit`" pull)."
+}
 Say "  pcrecomp: $Toolkit"
 
 function Find-VS {
@@ -142,6 +146,12 @@ if ((Test-Path 'game\PS.EXE') -and (Test-Path 'game\RB.EXE') -and (Test-Path 'ga
     $Game = (Read-Host "  Where is Red Baron? The CD's drive (D:\), its .iso, or its REDBARON folder").Trim('"', ' ')
   }
   if (-not (Test-Path $Game)) { Fail "$Game is not there." }
+  # A folder holding the CD's image instead of its files.
+  if ((Test-Path $Game -PathType Container) -and -not (Test-Path (Join-Path $Game 'REDBARON\PS.EXE')) -and -not (Test-Path (Join-Path $Game 'PS.EXE'))) {
+    $img = Get-ChildItem $Game -Filter *.iso | Select-Object -First 1
+    if (-not $img) { Fail "$Game has no REDBARON folder and no .iso. Choose the Red Baron CD or its image." }
+    $Game = $img.FullName
+  }
   Run "Unpacking" ($pyargs + @('tools\unpack.py', $Game))
 }
 
