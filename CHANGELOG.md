@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-25
 
 - The CD's three programs (`PS.EXE`, `RB.EXE`, `RBMB.EXE`, June 1994) and the
   VGA and AdLib drivers from its archive, lifted to C and linked in one
